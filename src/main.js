@@ -10,7 +10,7 @@ const store = { get: () => { try { return parseFloat(localStorage.getItem(FOV_KE
 let stage, mode = null, tracker = null, keeper = null, stream = null, run = 0;
 let state = { positiveUp: true, northUp: true }, angle = 0, last = 0;
 let fov = store.get(); if (!(fov >= 45 && fov <= 80)) fov = FOV_DEFAULT;
-let t0 = 0, firstFound = null, frames = [], view = { az: 0.5, el: 0.45, d: 215 };
+let t0 = 0, firstFound = null, frames = [], view = { az: 0.22, el: 0.24, d: 235 };
 
 function setStatus(s, text) { const e = $('status'); if (e.dataset.s === s) return; e.dataset.s = s; e.lastElementChild.textContent = text; }
 function applyState() {
@@ -66,7 +66,7 @@ function enter(m) {
   mode = m; $('start').hidden = true; $('hud').hidden = false; box.classList.toggle('sim', m === 'sim');
   for (const id of ['lock', 'real', 'calib', 'stats']) $(id).hidden = m === 'sim';
   stage.setReal(false); press($('real'), false); $('real').textContent = '換成真電池'; applyState();
-  if (m === 'sim') { stage.orbit(view.az, view.el, view.d); stage.resize(); setStatus('sim', '模擬模式，拖曳可以轉動視角'); }
+  if (m === 'sim') { stage.orbit(view.az, view.el, view.d); stage.resize(); setStatus('sim', '模擬模式：拖曳轉視角，兩指或滾輪縮放'); }
 }
 function leave(text = '') {
   run++; tracker?.stop(); tracker = null; keeper = null; mode = null;
@@ -125,10 +125,20 @@ $('copy').onclick = async () => {
 addEventListener('resize', () => stage.resize());
 // 平板轉向時鏡頭畫面尺寸會變，重新啟動辨識
 let rt; video.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (mode === 'ar' && keeper) startTracking().catch(console.error); }, 400); });
-let drag = null; const cv = $('view');
-cv.addEventListener('pointerdown', (e) => { if (mode === 'sim') { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); } });
-cv.addEventListener('pointermove', (e) => { if (!drag) return; view.az -= (e.clientX - drag[0]) * 0.008; view.el = Math.min(1.5, Math.max(0.05, view.el + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; stage.orbit(view.az, view.el, view.d); });
-for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { drag = null; });
+// 模擬模式：一指（或滑鼠）轉視角，兩指或滾輪縮放
+const cv = $('view'), touch = new Map(); let pinch = 0;
+const zoom = (k) => { view.d = Math.min(420, Math.max(90, view.d * k)); stage.orbit(view.az, view.el, view.d); };
+const span = () => { const [a, b] = [...touch.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+cv.addEventListener('pointerdown', (e) => { if (mode !== 'sim') return; touch.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); if (touch.size === 2) pinch = span(); });
+cv.addEventListener('pointermove', (e) => {
+  const old = touch.get(e.pointerId); if (!old || mode !== 'sim') return;
+  touch.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touch.size === 2) { const n = span(); if (n > 0 && pinch > 0) zoom(pinch / n); pinch = n; return; }
+  if (touch.size > 2) return;
+  view.az -= (e.clientX - old[0]) * 0.008; view.el = Math.min(1.5, Math.max(0.03, view.el + (e.clientY - old[1]) * 0.006)); stage.orbit(view.az, view.el, view.d);
+});
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { touch.delete(e.pointerId); });
+cv.addEventListener('wheel', (e) => { if (mode !== 'sim') return; e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 requestAnimationFrame(loop);
 // 自動測試用
 window.__app = { metrics, project: (...p) => stage.project(...p), get angle() { return angle; }, get state() { return $('status').dataset.s; }, stage };
