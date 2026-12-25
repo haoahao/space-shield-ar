@@ -1,0 +1,29 @@
+# 幻影迴旋 AR 測試版
+
+iPad Safari 對著「隱形力場設計圖」，圖上會出現依物理規則轉動的單極馬達線圈。
+
+## 上線（GitHub Pages）
+1. 在 GitHub 開一個新的公開 repo，把這個資料夾**裡面的**所有檔案上傳到最外層。
+2. Settings → Pages → Source 選 `Deploy from a branch`，分支選 `main`、資料夾選 `/ (root)`。
+3. 等網址出現後，用 iPad 的 Safari 開啟。網址必須是 https，鏡頭才能用。
+
+## 在自己的電腦上試
+點兩下 `start.bat`，瀏覽器會自動打開。需要 Python 3。直接點兩下 `index.html` 不能執行。
+
+## 使用
+1. 列印 `assets/設計圖_A4列印.pdf`：A4 橫式、實際大小 100%、霧面紙。用尺量右下角的線，應為 5 公分。
+2. 平板放上立架，從斜上方往下拍，角度約 40 度以上，整張圖入鏡。
+3. 用真電池時：1 號電池下方墊 1 公分高的磁鐵，放在圓圈正中央，按「換成真電池」，再按「校正」。
+
+線圈通電會發熱，每次只接通幾秒。強力磁鐵要遠離心律調節器，也不可吞食。
+
+## 結構
+- `src/physics.js` 轉向規則（唯一來源）
+- `src/pose.js` 遮住時沿用位置、擋掉錯誤位置
+- `src/optics.js` 鏡頭視角換算
+- `src/tracker.js` 影像辨識轉接層，只有這裡用到 MindAR
+- `src/scene.js` 3D 畫面
+- `src/main.js` 介面與流程
+- `tests/` 單元測試，執行 `node --test tests/*.test.mjs`
+
+使用 MindAR 1.2.5 與 three.js r170，皆為 MIT 授權，授權檔在 `lib/`。

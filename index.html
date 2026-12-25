@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>幻影迴旋 AR 測試版</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="view"></canvas>
+</main>
+
+<section id="start" class="sheet">
+  <p class="tag">SPACE SHIELD</p>
+  <h1>幻影迴旋</h1>
+  <p>把設計圖平放在桌上，平板放上立架，從斜上方往下拍（約 40 度以上），讓整張圖入鏡。</p>
+  <button id="goAR" class="main">開鏡頭，開始 AR</button>
+  <button id="goSim">先看模擬，不用鏡頭</button>
+  <p id="msg" role="alert"></p>
+</section>
+
+<div id="hud" hidden>
+  <div id="status" role="status"><i></i><span>找設計圖中</span></div>
+  <div id="tools">
+    <button id="lock" aria-pressed="false">固定位置</button>
+    <button id="real" aria-pressed="false">換成真電池</button>
+    <button id="calib" aria-pressed="false">校正</button>
+    <button id="stats" aria-pressed="false">測試數據</button>
+    <button id="home">離開</button>
+  </div>
+  <div id="panel">
+    <div class="row"><b>電池正極</b><div class="seg" data-k="positiveUp"><button data-v="1" aria-pressed="true">朝上</button><button data-v="0" aria-pressed="false">朝下</button></div></div>
+    <div class="row"><b>磁鐵 N 極</b><div class="seg" data-k="northUp"><button data-v="1" aria-pressed="true">朝上</button><button data-v="0" aria-pressed="false">朝下</button></div></div>
+    <p id="dir">從上往下看：<strong>順時針</strong></p>
+  </div>
+  <div id="calibBox" hidden>
+    <label for="fov">把真電池放在圓圈裡，拉到兩個藍圈剛好套住電池的上緣和下緣</label>
+    <input id="fov" type="range" min="45" max="80" step="0.5"><output id="fovOut"></output>
+  </div>
+  <div id="statBox" hidden><dl></dl><button id="copy">複製測試紀錄</button></div>
+</div>
+<noscript>這個網頁需要開啟 JavaScript。</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
