@@ -2,21 +2,24 @@
 import * as THREE from '../lib/three.module.min.js';
 import { focalPx } from './optics.js';
 import { SIZE, makeBattery, makeMagnet, makeCoil, makeEnvironment } from './models.js';
+import { CurrentFlow, FieldLines, ForceArrows, Shield, Storm } from './effects.js';
+import { makeLab, Nova } from './world.js';
 
 export class Stage {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 2, 6000);
     const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.scene.environment = makeEnvironment(r);
+    this.scene.environment = makeEnvironment(r); this.shift = [0, 0]; this.maxRatio = 2;
     this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.scene.add(this.root);
     this.#build();
-    this.setReal(false); this.setPoles(true, true);
+    this.pose = { battery: 0, magnet: 0, coil: 1 }; this.state = { positiveUp: true, northUp: true }; this.coilOn = true; this.real = false; this.layers = { current: false, field: false, force: false };
+    this.setReal(false); this.setPoles(true, true, true); this.setArrow(false); this.setShift(0);
   }
   #build() {
     const S = SIZE;
-    this.battery = makeBattery(); this.magnet = makeMagnet(); this.coil = makeCoil();
+    this.battery = makeBattery(); this.magnet = makeMagnet(); this.rig = makeCoil(); this.coil = this.rig.group;
     // 真電池模式：看不見、只負責擋住後方線圈
     this.occluder = new THREE.Mesh(new THREE.CylinderGeometry(S.battR, S.battR, S.battH, 48), new THREE.MeshBasicMaterial({ colorWrite: false }));
     this.occluder.rotation.x = Math.PI / 2; this.occluder.position.z = S.base + S.battH / 2; this.occluder.renderOrder = -1;
@@ -43,14 +46,40 @@ export class Stage {
       tip.position.set(42 * Math.cos(a), 42 * Math.sin(a), 0); tip.rotation.z = a; tip.geometry.translate(0, 4, 0); this.arrow.add(tip);
     }
     this.arrow.position.z = 1.2;
+    this.current = new CurrentFlow(this.rig.paths); this.field = new FieldLines(); this.force = new ForceArrows(); this.coil.add(this.current.group, this.force.group);
+    this.shield = new Shield(); this.storm = new Storm(); this.root.add(this.field.group, this.shield.mesh, this.storm.mesh);
+    this.lab = makeLab(); this.scene.add(this.lab); this.nova = new Nova(); this.view = 'lab'; this.ground = ground;
     this.root.add(this.contact, this.battery, this.magnet.group, this.occluder, this.guide, this.coil, this.arrow);
   }
-  setReal(real) { this.battery.visible = !real; this.magnet.group.visible = this.contact.visible = !real; this.occluder.visible = real; }
-  setPoles(positiveUp, northUp) {
-    this.battery.rotation.x = positiveUp ? 0 : Math.PI;
-    this.magnet.setNorthUp(northUp);
+  setReal(real) { this.real = real; this.battery.visible = !real; this.magnet.group.visible = this.contact.visible = !real; this.occluder.visible = real; }
+  setPoles(positiveUp, northUp, now = false) {
+    this.state = { positiveUp, northUp }; this.force.set(this.state);
+    if (now) { this.pose.battery = positiveUp ? 0 : 1; this.pose.magnet = northUp ? 0 : 1; }
   }
-  setSpin(angle, dir) { this.coil.rotation.z = angle; this.arrow.scale.y = dir > 0 ? 1 : -1; }
+  setCoil(on, now = false) { this.coilOn = on; if (now) this.pose.coil = on ? 1 : 0; }
+  get settled() { const p = this.pose; return p.battery === (this.state.positiveUp ? 0 : 1) && p.magnet === (this.state.northUp ? 0 : 1) && p.coil === (this.coilOn ? 1 : 0); }
+  setLayers(l) { Object.assign(this.layers, l); }
+  setArrow(on) { this.arrowOn = on; }
+  // 換場景：lab 實驗室、nova 恆星爆炸、none 只有教具（AR）
+  setView(v) { this.view = v; this.lab.visible = v === 'lab'; this.ground.visible = v !== 'lab'; }
+  // 每一格更新動畫。turns 為帶正負號的轉速（圈／秒，正為逆時針）
+  tick(dt, angle, turns) {
+    const p = this.pose, go = (k, to, sec) => { const d = to - p[k], m = dt / sec; p[k] = Math.abs(d) <= m ? to : p[k] + Math.sign(d) * m; }, ease = (x) => x * x * (3 - 2 * x);
+    go('battery', this.state.positiveUp ? 0 : 1, 0.9); go('magnet', this.state.northUp ? 0 : 1, 0.9); go('coil', this.coilOn ? 1 : 0, 0.8);
+    const lift = Math.sin(Math.PI * p.magnet) * 16, off = 1 - ease(p.coil);
+    this.battery.rotation.x = Math.PI * ease(p.battery); this.battery.position.z = SIZE.base + SIZE.battH / 2 + lift + Math.sin(Math.PI * p.battery) * 14;
+    this.magnet.body.rotation.x = Math.PI * ease(p.magnet); this.magnet.body.position.z = SIZE.washerH + SIZE.magH / 2 + Math.sin(Math.PI * p.magnet) * 5;
+    // 拿下來的線圈立在電池後方
+    this.coil.position.set(0, 56 * off, 95 * off * (1 - off) * 2 - 4.6 * off); this.coil.rotation.z = angle * p.coil;
+    const on = this.coilOn && this.settled; this.rig.setLit(on);
+    this.current.group.visible = this.layers.current && on; this.field.group.visible = this.layers.field; this.force.group.visible = this.layers.force && on; this.force.parts(this.layers.current, this.layers.field);
+    this.arrow.visible = this.arrowOn; this.arrow.scale.y = turns > 0 ? 1 : -1;
+    if (this.current.group.visible) this.current.update(dt, this.state.positiveUp);
+    if (this.field.group.visible) this.field.update(dt, this.state.northUp);
+    this.shield.update(dt, turns); this.storm.update(dt, this.shield);
+    if (this.lab.visible) this.lab.earth.rotation.y += dt * 0.012;
+    this.nova.u.t.value += dt;
+  }
   // 陰影範圍用世界座標，要跟著模型比例；環境光的上方也因模式不同
   #light(k, zUp) {
     const c = this.sun.shadow.camera; c.left = c.bottom = -62 * k; c.right = c.top = 62 * k; c.near = 120 * k; c.far = 420 * k; c.updateProjectionMatrix();
@@ -60,7 +89,7 @@ export class Stage {
   useCamera({ videoW, videoH, fovDeg, marker, widthMm }) {
     this.ar = { videoW, videoH, fovDeg }; const k = marker.width / widthMm;
     this.post = new THREE.Matrix4().makeTranslation(marker.width / 2, marker.height / 2, 0).multiply(new THREE.Matrix4().makeScale(k, k, k));
-    this.camera.matrixAutoUpdate = false; this.camera.matrix.identity(); this.camera.updateMatrixWorld(true); this.#light(k, false); this.resize();
+    this.magnet.showTags(false); this.camera.matrixAutoUpdate = false; this.camera.matrix.identity(); this.camera.updateMatrixWorld(true); this.#light(k, false); this.resize();
   }
   setPose(m) {
     this.root.visible = !!m;
@@ -68,20 +97,24 @@ export class Stage {
     this.root.matrixWorldNeedsUpdate = true;
   }
   // 模擬模式：繞著模型看
-  orbit(az, el, d) {
+  orbit({ az, el, d, look }) {
     this.ar = null; this.#light(1, true); this.root.visible = true; this.root.matrix.identity(); this.root.matrixWorldNeedsUpdate = true;
-    const c = this.camera; c.matrixAutoUpdate = true; c.up.set(0, 0, 1); const look = 14 + 30 * Math.min(1, Math.max(0, (d - 90) / 145));
-    c.position.set(d * Math.cos(el) * Math.sin(az), -d * Math.cos(el) * Math.cos(az), d * Math.sin(el) + look - 6); c.lookAt(0, 0, look);
+    const c = this.camera; c.matrixAutoUpdate = true; c.up.set(0, 0, 1);
+    c.position.set(d * Math.cos(el) * Math.sin(az), -d * Math.cos(el) * Math.cos(az), d * Math.sin(el) + look); c.lookAt(0, 0, look); this.magnet.showTags(el < 0.75);
   }
+  // 面板佔掉左側時，把畫面中心往右移（像素）
+  setShift(x, y = 0) { this.shift = [x, y]; if (!this.ar) this.resize(); }
+  lowerQuality() { if (Math.min(devicePixelRatio, this.maxRatio) <= 1) return; this.maxRatio = Math.max(1, Math.min(devicePixelRatio, this.maxRatio) - 0.5); this.resize(); }
   resize() {
     const el = this.renderer.domElement.parentElement, w = el.clientWidth, h = el.clientHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.maxRatio)); this.renderer.setSize(w, h);
     const c = this.camera;
     if (this.ar) {
       const { videoW, videoH, fovDeg } = this.ar, s = Math.max(w / videoW, h / videoH), f = focalPx(videoW, videoH, fovDeg) * s, n = 10, r = 1e5;
       c.projectionMatrix.set((2 * f) / w, 0, 0, 0, 0, (2 * f) / h, 0, 0, 0, 0, -(r + n) / (r - n), (-2 * r * n) / (r - n), 0, 0, -1, 0);
       c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    } else { c.aspect = w / h; c.fov = 40; c.near = 1; c.far = 5000; c.updateProjectionMatrix(); }
+    } else { c.aspect = w / h; c.fov = 40; c.near = 2; c.far = 6000; c.setViewOffset(w, h, -this.shift[0], this.shift[1], w, h); c.updateProjectionMatrix(); }
+    this.nova.u.asp.value = w / h;
   }
   // 測試用：模型座標（公釐）→ 畫面像素
   project(x, y, z) {
@@ -89,5 +122,5 @@ export class Stage {
     const v = new THREE.Vector3(x, y, z).applyMatrix4(this.root.matrixWorld).project(this.camera), e = this.renderer.domElement;
     return [((v.x + 1) / 2) * e.clientWidth, ((1 - v.y) / 2) * e.clientHeight];
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { if (this.view === 'nova') this.renderer.render(this.nova.scene, this.nova.camera); else this.renderer.render(this.scene, this.camera); }
 }

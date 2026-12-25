@@ -1,0 +1,15 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { Mission, Progress, LEVELS, ORDER, stormSolved, START } from '../src/game.js';
+import { spinDirection, forceAtCoil } from '../src/physics.js';
+import { BRIEF, LEVEL_TEXT, EXPLAIN, MENU } from '../src/story.js';
+const play = (id) => { const m = new Mission(id); m.predict(m.answer, m.level.cause); if (!m.level.target.positiveUp) m.flip('battery'); if (!m.level.target.northUp) m.flip('magnet'); return m; };
+test('受力方向（電流×磁場）與轉向規則四種都一致', () => { for (const positiveUp of [true, false]) for (const northUp of [true, false]) assert.equal(forceAtCoil({ positiveUp, northUp })[1], spinDirection({ positiveUp, northUp })); });
+test('三小關答案：逆、逆、順', () => assert.deepEqual(ORDER.map((id) => new Mission(id).answer), [1, 1, -1]));
+test('沒有預測就不能動手、通電或看圖層', () => { const m = new Mission('3-2-1'); assert.equal(m.flip('battery'), false); assert.equal(m.power(), false); assert.equal(m.layersOpen, false); assert.equal(m.predict(1, null), false); });
+test('擺錯不能通電，擺對才行', () => { const m = new Mission('3-2-1'); m.predict(1, 'current'); m.flip('magnet'); assert.equal(m.power(), false); m.flip('magnet'); m.flip('battery'); assert.equal(m.power(), true); });
+test('觀察記錯可以重看，記對才進入解釋', () => { const m = play('3-2-3'); m.power(); assert.equal(m.observe(1), false); assert.equal(m.phase, 'observe'); assert.equal(m.observe(-1), true); assert.equal(m.layersOpen, true); });
+test('預測錯誤也能過關，並分開回饋方向與原因', () => { const m = new Mission('3-2-2'); m.predict(-1, 'field'); m.flip('magnet'); m.power(); m.observe(1); assert.deepEqual(m.review, { dirRight: false, causeRight: true }); });
+test('點數：三小關共 20，重玩不重複加', () => { const p = new Progress(); for (const id of ORDER) p.complete(id); assert.equal(p.complete('3-2-1'), 0); assert.equal(p.energy, 20); assert.ok(p.distance >= 0); });
+test('依序解鎖；存檔損壞時從頭開始', () => { const p = new Progress(); assert.equal(p.unlocked('3-2-2'), false); p.complete('3-2-1'); assert.equal(p.unlocked('3-2-2'), true); assert.deepEqual([...new Progress(JSON.parse(JSON.stringify(p))).done], ['3-2-1']); for (const bad of [null, 5, { done: 'x' }, { done: ['9-9'] }]) assert.equal(new Progress(bad).energy, 0); });
+test('風暴：只翻一個可以擋下，不翻或都翻不行', () => { assert.equal(stormSolved(START, 1), false); assert.equal(stormSolved({ positiveUp: false, northUp: true }, 1), true); assert.equal(stormSolved({ positiveUp: true, northUp: false }, 1), true); assert.equal(stormSolved({ positiveUp: false, northUp: false }, 1), false); });
+test('每一關的文字齊全，選單包含每一關', () => { const ids = MENU.flatMap((g) => g.items.map((i) => i[0])); for (const id of Object.keys(LEVELS)) { assert.ok(BRIEF[id].length && LEVEL_TEXT[id] && EXPLAIN[id]); assert.ok(ids.includes(id)); } });

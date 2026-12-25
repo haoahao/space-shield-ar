@@ -1,7 +1,8 @@
 // 教具模型：依 2017 年實驗照片重建。單位公釐，z 朝上，桌面 z = 0。
 import * as THREE from '../lib/three.module.min.js';
 
-export const SIZE = { washerH: 1.2, magR: 5, magH: 10, base: 11.2, battR: 17, battH: 61.5, coilX: 31, coilTop: 73.6, coilLow: 6 };
+// 依教具近照估計：兩顆磁鐵各高 7，線圈寬約 70、高約 80
+export const SIZE = { washerH: 1.2, magR: 5, magH: 14, base: 15.2, battR: 17, battH: 61.5, coilL: -36.5, coilR: 33.5, coilTop: 84.5, coilLow: 8.2 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mat = (o) => new THREE.MeshPhysicalMaterial(o);
 const shadow = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
@@ -61,31 +62,35 @@ export function makeBattery() {
   g.position.z = SIZE.base + H / 2; return shadow(g);
 }
 
-// 鍍鎳釹鐵硼磁鐵與墊圈。兩端細色環標示極性：紅 N、藍 S
+// 兩顆疊放的鍍鎳釹鐵硼磁鐵與墊圈。色環標示極性：紅 N、藍 S。body 可翻面，墊圈不動
 export function makeMagnet() {
-  const { washerH: w, magR: R, magH: H } = SIZE, g = new THREE.Group();
-  const nickel = mat({ color: 0xc9c7c1, metalness: 1, roughness: 0.13 });
-  const body = lathe([[0, 0], [R - 0.5, 0], [R - 0.13, 0.13], [R, 0.5], [R, H - 0.5], [R - 0.13, H - 0.13], [R - 0.5, H], [0, H]], nickel); body.position.z = w; g.add(body);
-  const paint = () => mat({ color: 0xffffff, roughness: 0.42, clearcoat: 0.5 });
-  const band = (z) => { const m = lathe([[R, 0], [R + 0.09, 0.08], [R + 0.09, 0.92], [R, 1]], paint()); m.position.z = z; g.add(m); return m.material; };
-  const low = band(w + 0.9), high = band(w + H - 1.9);
+  const { washerH: w, magR: R, magH: H } = SIZE, g = new THREE.Group(), h = H / 2;
+  const nickel = mat({ color: 0xc9c7c1, metalness: 1, roughness: 0.15 }), body = new THREE.Group();
+  for (const z of [-h, 0]) { const m = lathe([[0, 0], [R - 0.5, 0], [R - 0.13, 0.13], [R, 0.5], [R, h - 0.5], [R - 0.13, h - 0.13], [R - 0.5, h], [0, h]], nickel); m.position.z = z; body.add(m); }
+  const band = (z, color) => { const m = lathe([[R, 0], [R + 0.09, 0.08], [R + 0.09, 1.52], [R, 1.6]], mat({ color, roughness: 0.42, clearcoat: 0.5 })); m.position.z = z; body.add(m); };
+  band(h - 2.5, 0xc8201a); band(-h + 0.9, 0x1c55c4);
+  // N、S 標示：永遠面向鏡頭，貼在磁鐵右側，跟著磁鐵翻面
+  const tags = [];
+  const tag = (text, color, z) => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = color; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '900 60px Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 48, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); s.scale.set(6, 6, 1); s.center.set(-0.75, 0.5); s.position.z = z; s.renderOrder = 4; body.add(s); tags.push(s); };
+  tag('N', '#c8201a', h - 3); tag('S', '#1c55c4', -h + 3);
+  body.position.z = w + h; g.add(body);
   const zinc = mat({ color: 0xaeb3b5, metalness: 1, roughness: 0.38 });
   g.add(lathe([[3.4, 0.12], [3.5, 0], [8.85, 0], [9, 0.15], [9, w - 0.15], [8.85, w], [3.5, w], [3.4, w - 0.12], [3.4, 0.12]], zinc));
-  return { group: shadow(g), setNorthUp(up) { high.color.set(up ? 0xc8201a : 0x1c55c4); low.color.set(up ? 0x1c55c4 : 0xc8201a); } };
+  return { group: shadow(g), body, showTags(on) { for (const t of tags) t.visible = on; } };
 }
 
 // 圓角折線
-function roundedPath(points, r) {
+function roundedPath(points, rMax = 4) {
   const path = new THREE.CurvePath(); let at = points[0].clone();
   for (let i = 1; i < points.length; i++) {
-    const p = points[i], next = points[i + 1];
+    const p = points[i], next = points[i + 1], r = next ? Math.min(rMax, 0.45 * at.distanceTo(p), 0.45 * p.distanceTo(next)) : 0;
     if (!next) { path.add(new THREE.LineCurve3(at, p.clone())); break; }
     const a = p.clone().add(at.clone().sub(p).setLength(r)), b = p.clone().add(next.clone().sub(p).setLength(r));
     path.add(new THREE.LineCurve3(at, a)); path.add(new THREE.QuadraticBezierCurve3(a, p.clone(), b)); at = b;
   }
   return path;
 }
-// 兩股細銅線絞在一起；wobble 是手工彎折的不平整
+// gap 為 0 是單股線；大於 0 是兩股絞在一起。wobble 是手工彎折的不平整
 class Strand extends THREE.Curve {
   constructor(path, phase, { pitch = 4.6, gap = 0.36, wobble = 0.35, seed = 0 } = {}) { super(); Object.assign(this, { path, phase, pitch, gap, wobble, seed, len: path.getLength() }); }
   getPoint(t, out = new THREE.Vector3()) {
@@ -97,35 +102,41 @@ class Strand extends THREE.Curve {
   // 弧長近似均勻，直接用參數即可，省去大量取樣
   getPointAt(t, o) { return this.getPoint(t, o); } getTangentAt(t, o) { return this.getTangent(t, o); }
 }
-function twisted(points, r, material, opt) {
-  const g = new THREE.Group(), path = roundedPath(points, r), n = Math.round(path.getLength() * 1.9);
-  for (const ph of [0, Math.PI]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new Strand(path, ph, opt), n, 0.42, 7), material));
+function twisted(points, material, opt) {
+  const g = new THREE.Group(), path = roundedPath(points, 2), n = Math.max(12, Math.round(path.getLength() * 3));
+  for (const ph of [0, Math.PI]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new Strand(path, ph, { pitch: 3.2, gap: 0.4, wobble: 0.1, ...opt }), n, 0.4, 7), material));
   return g;
 }
+function wire(points, material, seed, wobble = 0.35) {
+  const path = roundedPath(points, 5), n = Math.max(10, Math.round(path.getLength() * 1.2));
+  return new THREE.Mesh(new THREE.TubeGeometry(new Strand(path, 0, { gap: 0, wobble, seed }), n, 0.42, 8), material);
+}
 
+// 單股細銅線彎成的框：左側接小燈泡，右側接電阻，底邊貼著磁鐵側面。
+// 回傳 paths：電流從上方接點沿左右兩臂到磁鐵的路線，給電流動畫使用。
 export function makeCoil() {
-  const { coilX: X, coilTop: T, coilLow: L, magR } = SIZE, g = new THREE.Group();
-  const copper = mat({ color: 0xe8a27a, metalness: 1, roughness: 0.25, envMapIntensity: 1.25 }), solder = mat({ color: 0xb9bcc0, metalness: 1, roughness: 0.42 });
-  const mid = 41, gapB = 5.2, gapR = 5.6, end = magR + 0.95;
-  // 中央接觸點略低，壓在電極上
-  const top = (s) => [V(0, 0, T - 0.75), V(s * 5, 0, T + 0.4), V(s * X, 0, T + 1.2)];
-  g.add(twisted([...top(1), V(X, 0, mid + gapB)], 4, copper, { seed: 1 }), twisted([V(X, 0, mid - gapB), V(X, 0, L), V(end + 5, 0, L), V(end, 1.4, L)], 4, copper, { seed: 2 }));
-  g.add(twisted([...top(-1), V(-X, 0, mid + gapR)], 4, copper, { seed: 3 }), twisted([V(-X, 0, mid - gapR), V(-X, 0, L), V(-end - 5, 0, L), V(-end, -1.4, L)], 4, copper, { seed: 4 }));
-  g.add(twisted([V(0, 0, T - 0.8), V(0.5, 0.3, T + 9), V(-0.6, 0.2, T + 21)], 3, copper, { pitch: 3.4, seed: 5 }));
-  const joint = (x, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14), solder); m.scale.z = 1.5; m.position.set(x, 0, z); g.add(m); };
-  joint(X, mid + gapB); joint(X, mid - gapB); joint(-X, mid + gapR); joint(-X, mid - gapR); joint(0, T - 0.1);
-  const lead = (x, a, b) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, Math.abs(b - a), 10), solder); m.rotation.x = Math.PI / 2; m.position.set(x, 0, (a + b) / 2); g.add(m); };
-  // 小燈泡：玻璃管、燈絲、兩端銲腳
-  lead(X, mid - gapB, mid - 3.4); lead(X, mid + gapB, mid + 3.4);
-  const glass = lathe([[0, -4], [1.3, -3.8], [1.95, -3], [2.1, -1.4], [2.1, 1.4], [1.95, 3], [1.3, 3.8], [0, 4]], mat({ color: 0xfff1d6, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.38, clearcoat: 1, emissive: 0xff9a3c, emissiveIntensity: 0.35, depthWrite: false }), 36); glass.position.set(X, 0, mid);
-  const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 4.2, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc56b).multiplyScalar(2.6) })); fil.rotation.x = Math.PI / 2; fil.position.set(X, 0, mid);
-  // 光暈
+  const { coilL: L, coilR: R, coilTop: T, coilLow: Z, magR, base, battH } = SIZE, g = new THREE.Group(), side = magR + 0.42;
+  const copper = mat({ color: 0xd98a5f, metalness: 1, roughness: 0.27, envMapIntensity: 1.3 }), solder = mat({ color: 0xc3c6ca, metalness: 1, roughness: 0.36 });
+  const tip = V(0, 0, base + battH + 0.3), P = (x, z, y = 0) => V(x, y, z);
+  const l1 = [P(-1, T - 0.6), P(-14, T + 1.6), P(L + 2, T + 0.6), P(L - 0.4, T - 14), P(L, 62)], l2 = [P(L, 30), P(L - 0.6, 12), P(L + 4, 5.4), P(-14, 7, -2.6), P(-3.5, Z, -side), P(0, Z, -side)];
+  const r1 = [P(6, T - 0.4), P(17, T - 4), P(R - 3, T - 8.5), P(R - 1.4, T - 14), P(R, 60)], r2 = [P(R, 26), P(R - 1, 16), P(R - 5, 13.6), P(14, 10, -2.6), P(3.5, Z, -side), P(0, Z, -side)];
+  g.add(wire([tip, P(-0.4, T - 4), P(-1, T - 0.6)], copper, 9, 0), wire([P(5.4, T - 0.4), P(4.4, T + 9), P(4.2, T + 24)], copper, 5));
+  g.add(wire(l1, copper, 1), wire(l2, copper, 2), wire(r1, copper, 3), wire(r2, copper, 4));
+  const st = (a, b, s) => g.add(twisted([a, b], solder, { seed: s }));
+  st(P(-1, T - 0.6), P(6, T - 0.4), 1); st(P(L, 62.6), P(L + 0.3, 51), 2); st(P(L + 0.3, 39), P(L, 29.4), 3); st(P(R, 60.6), P(R + 0.2, 51), 4); st(P(R + 0.2, 37), P(R, 25.4), 5);
+  // 小燈泡向外伸出；電阻直接串在右臂上
+  const bz = 45, bx = L - 5;
+  g.add(wire([P(L + 0.3, 51.5), P(L - 1.5, 47.4), P(bx, bz + 0.7)], solder, 0, 0), wire([P(bx, bz - 0.7), P(L - 1.5, 42.6), P(L + 0.3, 38.5)], solder, 0, 0));
+  g.add(wire([P(R + 0.2, 51.4), P(R, 47)], solder, 0, 0), wire([P(R, 41), P(R + 0.2, 36.6)], solder, 0, 0));
+  const glass = lathe([[0, 0], [1.5, 0.1], [1.9, 0.8], [1.95, 5.2], [1.5, 6.4], [0.7, 7], [0, 7.1]], mat({ color: 0xfff1d6, roughness: 0.04, transparent: true, opacity: 0.4, clearcoat: 1, depthWrite: false }), 36);
+  const holder = new THREE.Group(); holder.add(glass); holder.rotation.y = -Math.PI / 2; holder.position.set(bx, 0, bz);
+  const filMat = new THREE.MeshBasicMaterial({ color: 0x5a4a3a });
+  const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 3.6, 10), filMat); fil.rotation.z = Math.PI / 2; fil.position.set(bx - 3, 0, bz);
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,190,100,.85)'); gr.addColorStop(0.3, 'rgba(255,150,60,.28)'); gr.addColorStop(1, 'rgba(255,130,40,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); glow.scale.set(17, 17, 1); glow.position.set(X, 0, mid);
-  // 電阻：兩端較粗的本體與色環
-  lead(-X, mid - gapR, mid - 3.2); lead(-X, mid + gapR, mid + 3.2);
-  const skin = mat({ color: 0xd9bd8c, roughness: 0.5, clearcoat: 0.35 });
-  const res = lathe([[0, -3.5], [0.9, -3.45], [1.4, -3], [1.45, -2.2], [1.18, -1.6], [1.18, 1.6], [1.45, 2.2], [1.4, 3], [0.9, 3.45], [0, 3.5]], skin, 32); res.position.set(-X, 0, mid);
-  g.add(res); [[-2.55, 1.46, 0x7a4a1e], [-0.95, 1.2, 0x15130f], [0.05, 1.2, 0x15130f], [2.45, 1.46, 0xc9a13a]].forEach(([z, r, k]) => { const m = lathe([[r, -0.3], [r + 0.03, -0.26], [r + 0.03, 0.26], [r, 0.3]], mat({ color: k, roughness: 0.45, metalness: k === 0xc9a13a ? 0.8 : 0 }), 32); m.position.set(-X, 0, mid + z); g.add(m); });
-  shadow(g); g.add(fil, glass, glow); return g;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); glow.scale.set(19, 19, 1); glow.position.set(bx - 3, 0, bz);
+  const res = lathe([[0, -3.3], [0.9, -3.25], [1.35, -2.8], [1.4, -2.1], [1.1, -1.5], [1.1, 1.5], [1.4, 2.1], [1.35, 2.8], [0.9, 3.25], [0, 3.3]], mat({ color: 0xd9bd8c, roughness: 0.5, clearcoat: 0.35 }), 32); res.position.set(R, 0, 44); g.add(res);
+  for (const [z, r, k] of [[-2.4, 1.4, 0x7a4a1e], [-0.9, 1.12, 0x15130f], [0.1, 1.12, 0x15130f], [2.35, 1.4, 0xc9a13a]]) { const m = lathe([[r, -0.3], [r + 0.03, -0.26], [r + 0.03, 0.26], [r, 0.3]], mat({ color: k, roughness: 0.45 }), 32); m.position.set(R, 0, 44 + z); g.add(m); }
+  shadow(g); g.add(fil, holder, glow);
+  const paths = [roundedPath([tip, ...l1, P(L, 51), P(bx - 1, bz), P(L, 39), ...l2], 3), roundedPath([tip, P(-0.4, T - 4), ...r1, ...r2], 3)];
+  return { group: g, paths, setLit(on) { glow.visible = on; filMat.color.set(0xffc56b).multiplyScalar(on ? 2.6 : 0.3); } };
 }
