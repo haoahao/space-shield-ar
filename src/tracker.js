@@ -14,7 +14,8 @@ export class ImageTracker {
       filterMinCF: 0.001, filterBeta: 1000,
       onUpdate: (d) => {
         if (this.stopped) return;
-        if (d.type === 'updateMatrix') this.onPose(d.worldMatrix);
+        // 兩張設計圖（深色、淺色）都認得，一次只追一張
+        if (d.type === 'updateMatrix') { if (d.worldMatrix) this.seen = d.targetIndex; if (d.targetIndex === this.seen) this.onPose(d.worldMatrix); }
         else if (d.type === 'processDone') this.onFrame();
       },
     });

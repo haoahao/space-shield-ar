@@ -11,33 +11,37 @@
 <body data-screen="load">
 <main id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="view"></canvas></main>
 
-<section id="title" class="screen">
-  <p class="en">SPACE SHIELD</p>
-  <h1>幻影迴旋</h1><p class="sub">星際傳奇</p>
-  <div class="acts"><button id="play" class="main">開始遊戲</button><button id="replay" hidden>重看開場</button></div>
-</section>
-
-<section id="menu" class="screen" hidden>
-  <header><div><h2>任務總表</h2><p id="menuHint"></p></div><div class="gauge"><span>研發能量</span><b id="menuEnergy"></b><i><em></em></i></div></header>
-  <div id="groups"></div>
-  <footer><button id="toStorm">風暴來襲</button><button id="toFree">自由實驗</button><button id="toTitle">回標題</button><button id="reset">清除進度</button></footer>
+<section id="menu" hidden>
+  <div id="board">
+    <div class="grid" id="left"></div>
+    <div id="logo"><h1><span class="en">SPACE SHIELD</span><i></i><span class="zh">幻影迴旋<b>星際傳奇</b></span></h1><button id="play" class="glass">開始遊戲</button></div>
+    <div class="grid" id="right"></div>
+  </div>
+  <p id="menuHint"></p>
+  <div id="menuActs"><button id="replay" class="btn">重看開場</button><button id="toFree" class="btn">自由實驗</button><button id="reset" class="btn">清除進度</button></div>
 </section>
 
 <div id="hud" hidden>
-  <div id="mission"><small id="mNo"></small><strong id="mName"></strong><ol id="steps"><li>預測</li><li>動手</li><li>觀察</li><li>解釋</li></ol></div>
-  <div id="read"><div><span>研發能量</span><b id="hudEnergy"></b></div><div><span id="distName">隕石距離</span><b id="hudDist"></b></div></div>
+  <div id="read"><div><span class="pill green" id="icE">研發能量</span><b id="hudEnergy"></b></div><div><span class="pill red" id="icD">隕石距離</span><b id="hudDist"></b></div></div>
+  <div id="head"><i class="bk l"></i><p><b id="mNo"></b> <span id="mName"></span></p><i class="bk r"></i></div>
+  <div id="cmd"><button id="open" class="pill green">遊戲選單</button><button id="finish" class="pill green" hidden>完成任務</button></div>
+  <nav id="quick" hidden></nav>
   <div id="tools">
-    <button id="mode">開鏡頭 AR</button><button id="top" aria-pressed="false">從上方看</button>
-    <button id="lock" aria-pressed="false" class="ar">固定位置</button><button id="real" aria-pressed="false" class="ar">換成真電池</button><button id="calib" aria-pressed="false" class="ar">校正</button><button id="stats" aria-pressed="false" class="ar">測試數據</button>
-    <button id="exit">離開</button>
+    <button id="mode" class="btn">開鏡頭 AR</button><button id="top" class="btn sim" aria-pressed="false">從上方看</button><button id="style" class="btn" aria-pressed="false">擬真線圈</button>
+    <button id="lock" aria-pressed="false" class="btn ar">固定位置</button><button id="real" aria-pressed="false" class="btn ar">換成真電池</button><button id="calib" aria-pressed="false" class="btn ar">校正</button><button id="stats" aria-pressed="false" class="btn ar">測試數據</button>
   </div>
   <div id="status" role="status"><i></i><span></span></div>
   <section id="panel" aria-live="polite"></section>
-  <div id="calibBox" hidden><label for="fov">把真電池放在圓圈裡，拉到兩個藍圈剛好套住電池的上緣和下緣</label><input id="fov" type="range" min="45" max="80" step="0.5"><output id="fovOut"></output></div>
-  <div id="statBox" hidden><dl></dl><button id="copy">複製測試紀錄</button></div>
+  <div id="calibBox" class="ctrl" hidden><label for="fov">把真電池放在圓圈裡，拉到兩個藍圈剛好套住電池的上緣和下緣</label><input id="fov" type="range" min="45" max="80" step="0.5"><output id="fovOut"></output></div>
+  <div id="statBox" class="ctrl" hidden><dl></dl><button id="copy" class="btn">複製測試紀錄</button></div>
 </div>
 
-<section id="talk" hidden><div id="face"></div><div id="say"><strong id="who"></strong><p id="line"></p><div class="acts"><button id="skip">跳過</button><button id="next" class="main">繼續</button></div></div></section>
+<section id="talk" hidden>
+  <h2 id="tt"></h2><p id="line"></p>
+  <div id="faceL" class="face"></div><div id="faceR" class="face"></div>
+  <strong id="who"></strong><button id="next" class="next">Next</button><button id="skip">跳過</button>
+</section>
+<section id="award" hidden role="dialog" aria-modal="true"><div class="stars"></div><div class="plate"><i></i><i></i><i></i><i></i><p id="awardText"></p></div><div class="row"><button id="awardOk" class="btn y big">確認</button><button id="awardAgain" class="btn y big">再次挑戰</button></div></section>
 <p id="msg" role="alert"></p>
 <noscript>這個網頁需要開啟 JavaScript。</noscript>
 <script type="module" src="src/main.js"></script>

@@ -1,10 +1,10 @@
 // 遊戲規則：關卡流程、點數、進度。純邏輯，不碰畫面。
 import { spinDirection } from './physics.js';
 
-export const GOAL = 150, START = { positiveUp: true, northUp: true };
+export const GOAL = 200, START = { positiveUp: true, northUp: true };
 export const LEVELS = {
-  '3-2-1': { points: 5, target: { positiveUp: false, northUp: true }, cause: 'current' },
-  '3-2-2': { points: 5, target: { positiveUp: true, northUp: false }, cause: 'field' },
+  '3-2-1': { points: 5, target: { positiveUp: true, northUp: false }, cause: 'field' },
+  '3-2-2': { points: 5, target: { positiveUp: false, northUp: true }, cause: 'current' },
   '3-2-3': { points: 10, target: { positiveUp: false, northUp: false }, cause: 'both' },
 };
 export const ORDER = Object.keys(LEVELS);
@@ -32,7 +32,7 @@ export class Progress {
   complete(id) { if (!LEVELS[id] || this.done.has(id)) return 0; this.done.add(id); return LEVELS[id].points; }
   unlocked(id) { const i = ORDER.indexOf(id); return i === 0 || (i > 0 && this.done.has(ORDER[i - 1])) || this.done.has(id); }
   get next() { return ORDER.find((id) => !this.done.has(id)) ?? null; }
-  // 只推動劇情：每完成一小關，隕石更近，不會變成負數
-  get distance() { return Math.max(0, 3600 - 1000 * this.done.size); }
+  // 只推動劇情：每完成一小關，隕石距離更近，不會變成負數
+  get distance() { return Math.max(0, 1000 - 300 * this.done.size); }
   toJSON() { return { done: [...this.done], introSeen: this.introSeen, stormCleared: this.stormCleared }; }
 }

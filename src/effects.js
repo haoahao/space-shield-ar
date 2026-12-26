@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { SIZE } from './models.js';
 import { currentAtCoil, fieldAtCoil, forceAtCoil } from './physics.js';
 
-export const COLOR = { current: 0xffd23f, field: 0x4db5ff, force: 0xff5a36 };
+export const COLOR = { current: 0xffd23f, field: 0xe8141c, force: 0xf47be6 };
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
@@ -14,10 +14,10 @@ function label(text, color) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false })); s.scale.set(16, 6, 1); s.renderOrder = 9; return s;
 }
-function makeArrow(color, len, text) {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, len - 6, 14), m); rod.position.y = (len - 6) / 2;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 20), m); tip.position.y = len - 3; g.add(rod, tip);
+function makeArrow(color, len, text, w = 1.5) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.42, roughness: 0.55 });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(w, w, len - 8, 4), m); rod.position.y = (len - 8) / 2;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(w * 2.3, 8, 4), m); tip.position.y = len - 4; g.add(rod, tip);
   if (text) { const l = label(text, color); l.position.y = len + 6; g.add(l); }
   g.point = (v) => g.quaternion.setFromUnitVectors(Y, new THREE.Vector3(...v).normalize()); return g;
 }
@@ -25,8 +25,8 @@ function makeArrow(color, len, text) {
 // 電流：沿著真正的線圈路線移動的亮點
 export class CurrentFlow {
   constructor(paths) {
-    this.tracks = paths.map((p) => p.getSpacedPoints(260)); this.n = 26; this.t = 0;
-    this.group = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 3.4, 12), new THREE.MeshBasicMaterial({ color: COLOR.current, toneMapped: false }), this.n * paths.length); this.group.frustumCulled = false;
+    this.tracks = paths.map((p) => p.getSpacedPoints(260)); this.n = 13; this.t = 0;
+    this.group = new THREE.InstancedMesh(new THREE.ConeGeometry(2.7, 5.4, 14), new THREE.MeshBasicMaterial({ color: COLOR.current, toneMapped: false }), this.n * paths.length); this.group.frustumCulled = false;
   }
   update(dt, positiveUp) {
     const s = positiveUp ? 1 : -1; this.t = (this.t + s * dt * 0.09 + 1) % 1; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1); let k = 0;
@@ -40,14 +40,14 @@ export class FieldLines {
   constructor() {
     this.group = new THREE.Group(); const cz = SIZE.washerH + SIZE.magH / 2; this.curves = []; this.t = 0;
     const mat = new THREE.MeshBasicMaterial({ color: COLOR.field, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false });
-    for (let k = 0; k < 8; k++) for (const L of [17, 30, 50]) {
-      const a = (k / 8) * 2 * Math.PI + 0.2, pts = [], lim = Math.asin(Math.sqrt(4.2 / L) * 0.98);
+    for (let k = 0; k < 12; k++) for (const L of [22, 42, 72]) {
+      const a = (k / 12) * 2 * Math.PI + 0.2, pts = [], lim = Math.asin(Math.sqrt(4.2 / L) * 0.98);
       for (let i = 0; i <= 48; i++) { const th = lim + ((Math.PI - 2 * lim) * i) / 48, r = L * Math.sin(th) ** 2; pts.push(new THREE.Vector3(r * Math.sin(th) * Math.cos(a), r * Math.sin(th) * Math.sin(a), cz + r * Math.cos(th))); }
-      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.26, 5), p = geo.attributes.position, col = new Float32Array(p.count * 4);
-      for (let i = 0; i < p.count; i++) col.set([1, 1, 1, p.getZ(i) < 0 ? 0.13 : 0.72], i * 4);
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, L > 60 ? 0.24 : 0.42, 6), p = geo.attributes.position, col = new Float32Array(p.count * 4);
+      for (let i = 0; i < p.count; i++) col.set([1, 1, 1, p.getZ(i) < 0 ? 0.1 : 0.92], i * 4);
       geo.setAttribute('color', new THREE.BufferAttribute(col, 4)); this.group.add(new THREE.Mesh(geo, mat)); this.curves.push(pts);
     }
-    this.cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 3, 10), new THREE.MeshBasicMaterial({ color: COLOR.field, toneMapped: false }), this.curves.length * 2); this.cones.frustumCulled = false; this.group.add(this.cones);
+    this.cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 4.4, 10), new THREE.MeshBasicMaterial({ color: COLOR.field, toneMapped: false }), this.curves.length * 2); this.cones.frustumCulled = false; this.group.add(this.cones);
   }
   update(dt, northUp) {
     // 磁鐵外面從 N 走到 S：N 朝上時沿曲線由上往下
@@ -60,7 +60,7 @@ export class FieldLines {
 // 受力：線圈底邊兩側各一支箭頭，方向相反，合起來讓線圈轉動
 export class ForceArrows {
   constructor() {
-    this.group = new THREE.Group(); this.f = [makeArrow(COLOR.force, 24, '受力'), makeArrow(COLOR.force, 24, '受力')]; this.f[0].position.set(16, -2, 10); this.f[1].position.set(-16, -2, 7);
+    this.group = new THREE.Group(); this.f = [makeArrow(COLOR.force, 26, '受力', 2.8), makeArrow(COLOR.force, 26, '受力', 2.8)]; this.f[0].position.set(16, -2, 10); this.f[1].position.set(-16, -2, 7);
     this.i = makeArrow(COLOR.current, 15, null); this.b = makeArrow(COLOR.field, 17, null); this.group.add(...this.f, this.i, this.b);
   }
   set(s) { const F = forceAtCoil(s), I = currentAtCoil(s.positiveUp); this.f[0].point(F); this.f[1].point(F.map((v) => -v)); this.i.point(I); this.i.position.set(16, -2, 10); this.b.point(fieldAtCoil(s.northUp)); this.b.position.set(16, -2, 10); }
@@ -70,7 +70,7 @@ export class ForceArrows {
 // 防護盾：半透明的力場球，光帶跟著線圈同方向旋轉
 export class Shield {
   constructor() {
-    this.u = { t: { value: 0 }, level: { value: 0 }, hit: { value: 0 }, tone: { value: new THREE.Color(0x59f0e4) } };
+    this.u = { t: { value: 0 }, level: { value: 0 }, hit: { value: 0 }, tone: { value: new THREE.Color(0x5aa8ff) } };
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(66, 72, 48), new THREE.ShaderMaterial({
       uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 p,n,v;void main(){p=position;vec4 e=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-e.xyz);gl_Position=projectionMatrix*e;}',

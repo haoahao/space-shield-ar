@@ -24,22 +24,18 @@ export function makeEnvironment(renderer) {
   const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.02).texture; p.dispose(); return t;
 }
 
+const FONT = '"PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
 function labelTexture() {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const x = c.getContext('2d');
-  const F = '"PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
-  x.fillStyle = '#10151c'; x.fillRect(0, 0, 2048, 1024);
-  x.fillStyle = '#c4481a'; x.fillRect(0, 0, 2048, 150); x.fillStyle = '#e9e4d8'; x.fillRect(0, 150, 2048, 10);
-  for (let i = 0; i < 4; i++) x.fillRect(0, 836 + i * 34, 2048, 12);
+  x.fillStyle = '#0b0c0f'; x.fillRect(0, 0, 2048, 1024); x.fillStyle = '#e6e7e8'; x.fillRect(0, 700, 2048, 324);
+  x.fillStyle = '#0b0c0f'; for (let i = 0; i < 4; i++) x.fillRect(0, 738 + i * 62, 2048, 26); x.fillStyle = '#e6e7e8';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   for (const o of [0, 1024]) {
-    const m = o + 512;
-    x.fillStyle = '#e9e4d8'; x.beginPath(); x.ellipse(m, 470, 330, 235, 0, 0, 7); x.fill();
-    x.strokeStyle = '#c4481a'; x.lineWidth = 9; x.beginPath(); x.ellipse(m, 470, 306, 211, 0, 0, 7); x.stroke();
-    x.fillStyle = '#10151c'; x.font = `900 168px ${F}`; x.fillText('火種源', m, 452);
-    x.fillStyle = '#c4481a'; x.font = `700 58px ${F}`; x.fillText('SPACE SHIELD', m, 588);
-    x.fillStyle = '#fff'; x.font = `900 120px ${F}`; x.fillText('＋', m, 78); 
-    x.fillStyle = '#10151c'; x.fillRect(m - 150, 790, 300, 190); x.fillStyle = '#e9e4d8'; x.font = `900 120px ${F}`; x.fillText('－', m, 890);
-    x.font = `500 27px ${F}`; x.fillText('1 號電池', o + 40 + 60, 250); x.fillText('1.5V', o + 100, 290); x.fillText('實驗教具', o + 940, 250); x.fillText('請勿短路', o + 940, 290);
+    const m = o + 512; x.fillStyle = '#e6e7e8'; x.beginPath(); x.ellipse(m, 370, 372, 300, 0, 0, 7); x.fill();
+    x.fillStyle = '#9da1a5'; x.beginPath(); x.ellipse(m, 370, 340, 262, 0, 0, 7); x.fill(); x.fillStyle = '#c9ccce'; x.beginPath(); x.ellipse(m, 370, 326, 248, 0, 0, 7); x.fill();
+    x.fillStyle = '#0b0c0f'; x.font = `900 176px ${FONT}`; x.fillText('火種源', m, 322); x.fillStyle = '#c4202a'; x.font = 'italic 900 92px Arial,sans-serif'; x.fillText('SHIELD', m, 474);
+    x.fillStyle = '#e6e7e8'; x.beginPath(); x.ellipse(m, 850, 150, 104, 0, 0, 7); x.fill(); x.fillStyle = '#0b0c0f'; x.font = '900 170px Arial,sans-serif'; x.fillText('D', m, 858);
+    x.fillStyle = '#e6e7e8'; x.font = '900 110px Arial,sans-serif'; x.fillText('+', o + 60, 80);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -51,13 +47,13 @@ export function makeBattery() {
   // 金屬外殼：下緣捲邊、內凹的負極、上緣捲邊、突起的正極
   g.add(lathe([[0, 1.1], [7.5, 1.1], [8.3, 0.5], [9.5, 0.9], [13.4, 0.9], [14.2, 0.1], [15.6, 0], [16.3, 0.5], [16.5, 1.4], [16.1, 2.4], [15.8, 3]].map(([r, h]) => [r, h + y0]), steel));
   g.add(lathe([[15.8, 57], [16.3, 57.6], [16.5, 58.3], [16.1, 59], [15.3, 59.2], [14.5, 58.9], [14.1, 58.2]].map(([r, h]) => [r, h + y0]), steel));
-  g.add(lathe([[14.2, 58.2], [6.8, 58.2]].map(([r, h]) => [r, h + y0]), mat({ color: 0x8c2f1b, roughness: 0.55 })));
+  g.add(lathe([[14.2, 58.2], [6.8, 58.2]].map(([r, h]) => [r, h + y0]), mat({ color: 0xb3261f, roughness: 0.5 })));
   g.add(lathe([[7, 58.25], [6.4, 58.7], [5.2, 58.9], [4.85, 59.4], [4.75, 60.8], [4.4, 61.35], [3.7, 61.5], [0, 61.5]].map(([r, h]) => [r, h + y0]), steel));
   // 印刷外皮，上下緣收圓
   const h = 53.4, tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 96, 1, true), body({ map: labelTexture() }));
   tube.rotation.set(Math.PI / 2, -Math.PI / 2, 0); tube.position.z = y0 + 3.2 + h / 2; g.add(tube);
-  g.add(lathe([[R, 56.6], [16.85, 57.1], [16.3, 57.35], [15.8, 57.3]].map(([r, k]) => [r, k + y0]), body({ color: 0xc4481a })));
-  g.add(lathe([[15.8, 2.5], [16.3, 2.45], [16.85, 2.7], [R, 3.2]].map(([r, k]) => [r, k + y0]), body({ color: 0x10151c })));
+  g.add(lathe([[R, 56.6], [16.85, 57.1], [16.3, 57.35], [15.8, 57.3]].map(([r, k]) => [r, k + y0]), body({ color: 0xd5d8da, metalness: 1, roughness: 0.25 })));
+  g.add(lathe([[15.8, 2.5], [16.3, 2.45], [16.85, 2.7], [R, 3.2]].map(([r, k]) => [r, k + y0]), body({ color: 0x0b0c0f })));
   g.traverse((m) => { if (m.isMesh) m.material.side = THREE.DoubleSide; });
   g.position.z = SIZE.base + H / 2; return shadow(g);
 }
@@ -65,18 +61,28 @@ export function makeBattery() {
 // 兩顆疊放的鍍鎳釹鐵硼磁鐵與墊圈。色環標示極性：紅 N、藍 S。body 可翻面，墊圈不動
 export function makeMagnet() {
   const { washerH: w, magR: R, magH: H } = SIZE, g = new THREE.Group(), h = H / 2;
+  const plain = new THREE.Group(), tech = new THREE.Group();
   const nickel = mat({ color: 0xc9c7c1, metalness: 1, roughness: 0.15 }), body = new THREE.Group();
-  for (const z of [-h, 0]) { const m = lathe([[0, 0], [R - 0.5, 0], [R - 0.13, 0.13], [R, 0.5], [R, h - 0.5], [R - 0.13, h - 0.13], [R - 0.5, h], [0, h]], nickel); m.position.z = z; body.add(m); }
-  const band = (z, color) => { const m = lathe([[R, 0], [R + 0.09, 0.08], [R + 0.09, 1.52], [R, 1.6]], mat({ color, roughness: 0.42, clearcoat: 0.5 })); m.position.z = z; body.add(m); };
+  for (const z of [-h, 0]) { const m = lathe([[0, 0], [R - 0.5, 0], [R - 0.13, 0.13], [R, 0.5], [R, h - 0.5], [R - 0.13, h - 0.13], [R - 0.5, h], [0, h]], nickel); m.position.z = z; plain.add(m); }
+  const band = (z, color) => { const m = lathe([[R, 0], [R + 0.09, 0.08], [R + 0.09, 1.52], [R, 1.6]], mat({ color, roughness: 0.42, clearcoat: 0.5 })); m.position.z = z; plain.add(m); };
   band(h - 2.5, 0xc8201a); band(-h + 0.9, 0x1c55c4);
+  // 機械外殼：八角艙體、藍綠燈窗、黃黑警示條
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const q = cv.getContext('2d'); q.fillStyle = '#e9eeee'; q.fillRect(0, 0, 1024, 256);
+  for (let i = 0; i < 8; i++) { const o = i * 128; q.fillStyle = '#12181b'; q.fillRect(o, 0, 9, 256);
+    if (i % 2) for (let r = 0; r < 3; r++) { q.fillStyle = '#12181b'; q.fillRect(o + 18, 18 + r * 78, 100, 64); q.fillStyle = '#45e3dc'; q.fillRect(o + 28, 26 + r * 78, 80, 48); }
+    else { q.save(); q.beginPath(); q.rect(o + 20, 84, 96, 88); q.clip(); q.fillStyle = '#f2c230'; q.fillRect(o, 84, 128, 88); q.strokeStyle = '#12181b'; q.lineWidth = 15; for (let k = -4; k < 8; k++) { q.beginPath(); q.moveTo(o + k * 32, 172); q.lineTo(o + k * 32 + 60, 84); q.stroke(); } q.restore(); q.fillStyle = '#7d878a'; q.fillRect(o + 20, 22, 96, 44); q.fillRect(o + 20, 190, 96, 44); } }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, H - 2.4, 8, 1, true), mat({ map: tx, metalness: 0.35, roughness: 0.42, emissive: 0x2fd6cf, emissiveMap: tx, emissiveIntensity: 0.12 })); hull.rotation.x = Math.PI / 2; tech.add(hull);
+  for (const z of [-h + 0.6, h - 0.6]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.6, 1.2, 8), mat({ color: 0x23292c, metalness: 0.8, roughness: 0.4 })); m.rotation.x = Math.PI / 2; m.position.z = z; tech.add(m); }
+  body.add(plain, tech);
   // N、S 標示：永遠面向鏡頭，貼在磁鐵右側，跟著磁鐵翻面
   const tags = [];
-  const tag = (text, color, z) => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = color; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '900 60px Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 48, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); s.scale.set(6, 6, 1); s.center.set(-0.75, 0.5); s.position.z = z; s.renderOrder = 4; body.add(s); tags.push(s); };
+  const tag = (text, color, z) => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = color; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '900 60px Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 48, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); s.scale.set(6, 6, 1); s.center.set(-1.3, 0.5); s.position.z = z; s.renderOrder = 4; body.add(s); tags.push(s); };
   tag('N', '#c8201a', h - 3); tag('S', '#1c55c4', -h + 3);
   body.position.z = w + h; g.add(body);
   const zinc = mat({ color: 0xaeb3b5, metalness: 1, roughness: 0.38 });
   g.add(lathe([[3.4, 0.12], [3.5, 0], [8.85, 0], [9, 0.15], [9, w - 0.15], [8.85, w], [3.5, w], [3.4, w - 0.12], [3.4, 0.12]], zinc));
-  return { group: shadow(g), body, showTags(on) { for (const t of tags) t.visible = on; } };
+  return { group: shadow(g), body, style(real) { plain.visible = real; tech.visible = !real; }, showTags(on) { for (const t of tags) t.visible = on; } };
 }
 
 // 圓角折線
@@ -114,7 +120,7 @@ function wire(points, material, seed, wobble = 0.35) {
 
 // 單股細銅線彎成的框：左側接小燈泡，右側接電阻，底邊貼著磁鐵側面。
 // 回傳 paths：電流從上方接點沿左右兩臂到磁鐵的路線，給電流動畫使用。
-export function makeCoil() {
+export function makeRealCoil() {
   const { coilL: L, coilR: R, coilTop: T, coilLow: Z, magR, base, battH } = SIZE, g = new THREE.Group(), side = magR + 0.42;
   const copper = mat({ color: 0xd98a5f, metalness: 1, roughness: 0.27, envMapIntensity: 1.3 }), solder = mat({ color: 0xc3c6ca, metalness: 1, roughness: 0.36 });
   const tip = V(0, 0, base + battH + 0.3), P = (x, z, y = 0) => V(x, y, z);
@@ -139,4 +145,26 @@ export function makeCoil() {
   shadow(g); g.add(fil, holder, glow);
   const paths = [roundedPath([tip, ...l1, P(L, 51), P(bx - 1, bz), P(L, 39), ...l2], 3), roundedPath([tip, P(-0.4, T - 4), ...r1, ...r2], 3)];
   return { group: g, paths, setLit(on) { glow.visible = on; filMat.color.set(0xffc56b).multiplyScalar(on ? 2.6 : 0.3); } };
+}
+
+// 原版風格線圈：橘色粗銅管、細導線、藍綠電阻、黃色燈管，四角標 A、B、C、D
+export function makeCoil() {
+  const { coilR: R, coilLow: Z, magR, base, battH } = SIZE, g = new THREE.Group(), P = (x, z, y = 0) => V(x, y, z), top = base + battH + 5, W = R + 1;
+  const orange = mat({ color: 0xf08a12, metalness: 0.45, roughness: 0.26, clearcoat: 0.6, emissive: 0x7a3300, emissiveIntensity: 0.25 }), silver = mat({ color: 0xdfe5e8, metalness: 0.9, roughness: 0.3 });
+  const tube = (pts, r, m, bend = 11) => { const p = roundedPath(pts, bend); g.add(new THREE.Mesh(new THREE.TubeGeometry(p, Math.max(8, Math.round(p.getLength() * 1.4)), r, 14), m)); for (const e of [pts[0], pts.at(-1)]) { const c = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); c.position.copy(e); g.add(c); } };
+  const tip = P(0, base + battH + 0.4), reach = magR + 3.4;
+  tube([P(0, base + battH + 1.6), P(0, top + 42)], 1.5, orange);
+  tube([P(-W, 62), P(-W, top), P(0, top), P(W, top), P(W, 62)], 1.55, orange);
+  tube([P(-W, 34), P(-W, Z + 1), P(-reach, Z)], 1.55, orange); tube([P(W, 34), P(W, Z + 1), P(reach, Z)], 1.55, orange);
+  for (const s of [-1, 1]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(P(s * reach, Z), P(s * magR, Z)), 4, 0.42, 8), silver));
+  for (const s of [-1, 1]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(P(s * W, 62), P(s * W, 34)), 4, 0.42, 8), silver));
+  const res = lathe([[0, -5], [0.9, -4.6], [2, -3.4], [2.1, -2.2], [1.25, -1], [1.25, 1], [2.1, 2.2], [2, 3.4], [0.9, 4.6], [0, 5]], mat({ color: 0x1fc3dc, roughness: 0.22, clearcoat: 1 }), 28); res.position.set(-W, 0, 48); g.add(res);
+  const lampMat = mat({ color: 0xf4e87a, emissive: 0xffe95c, emissiveIntensity: 0.2, roughness: 0.25, clearcoat: 1 }), lamp = new THREE.Mesh(new THREE.CapsuleGeometry(1.05, 6.4, 6, 16), lampMat); lamp.rotation.z = Math.PI / 2; lamp.position.set(W + 4.4, 0, 48); g.add(lamp);
+  shadow(g);
+  const letters = new THREE.Group(); for (const [t, x, z] of [['A', -W - 7, top + 5], ['B', -W - 7, Z - 1], ['C', W + 7, Z - 1], ['D', W + 7, top + 5]]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'); k.font = '900 104px Arial,sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.lineWidth = 9; k.strokeStyle = 'rgba(40,52,58,.75)'; k.strokeText(t, 64, 70); k.fillStyle = '#fff'; k.fillText(t, 64, 70);
+    const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, toneMapped: false, depthTest: false })); s.scale.set(11, 11, 1); s.position.set(x, 0, z); s.renderOrder = 4; letters.add(s);
+  } g.add(letters);
+  const paths = [roundedPath([tip, P(0, top), P(-W, top), P(-W, Z), P(-magR, Z)], 11), roundedPath([tip, P(0, top), P(W, top), P(W, Z), P(magR, Z)], 11)];
+  return { group: g, paths, letters, setLit(on) { lampMat.emissiveIntensity = on ? 1.5 : 0.1; } };
 }
