@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Mission, Progress, LEVELS, ORDER, stormSolved, START } from '../src/game.js';
+import { Mission, Progress, LEVELS, ORDER, stormSolved, START, FLOWS, partOf } from '../src/game.js';
 import { spinDirection, forceAtCoil } from '../src/physics.js';
 import { BRIEF, LEVEL_TEXT, EXPLAIN, MENU } from '../src/story.js';
 const play = (id) => { const m = new Mission(id); m.predict(m.answer, m.level.cause); if (!m.level.target.positiveUp) m.flip('battery'); if (!m.level.target.northUp) m.flip('magnet'); return m; };
@@ -17,4 +17,10 @@ test('解釋分四步：一次只多一種圖層，最後一步才動，才能�
   const m = play('3-2-1'); assert.equal(m.move(1), false); m.power(); m.observe(1); const seen = [];
   do seen.push([Object.values(m.layers).filter(Boolean).length, m.moving, m.canFinish]); while (m.move(1));
   assert.deepEqual(seen, [[1, false, false], [2, false, false], [3, false, false], [3, true, true]]); assert.equal(m.move(-1), true); assert.equal(m.canFinish, false);
+});
+test('兩種流程只差小教室的位置，依序走完；選擇會存檔', () => {
+  const run = (flow) => { const p = new Progress({ flow }), out = []; for (let id; (id = p.nextStage); ) { out.push(id); if (id === 'lesson') p.lessonDone = true; else if (id === '3-4') p.stormCleared = true; else p.complete(id); } return out; };
+  assert.deepEqual(run('learn'), ['lesson', ...ORDER, '3-4']); assert.deepEqual(run('play'), [...ORDER, 'lesson', '3-4']);
+  for (const f of Object.values(FLOWS)) assert.deepEqual([...new Set(f.order.map(partOf))], f.parts);
+  assert.equal(new Progress(JSON.parse(JSON.stringify(new Progress({ flow: 'play' })))).flow, 'play'); assert.equal(new Progress({ flow: 'x' }).flow, 'learn');
 });

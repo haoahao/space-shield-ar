@@ -17,10 +17,14 @@
     <div id="logo"><h1><span class="en">SPACE SHIELD</span><i></i><span class="zh">幻影迴旋<b>星際傳奇</b></span></h1><button id="play" class="glass">開始遊戲</button></div>
     <div class="grid" id="right"></div>
   </div>
+  <div id="menuLow">
   <p id="menuHint"></p>
-  <div id="menuActs"><button id="replay" class="btn">重看開場</button><button id="toFree" class="btn">自由實驗</button><button id="reset" class="btn">清除進度</button></div>
+  <div id="pick" role="group" aria-label="學習流程"><span>學習流程</span><button class="btn" data-flow="learn">先學後玩</button><button class="btn" data-flow="play">先玩後學</button></div>
+  <div id="menuActs"><button id="toLesson" class="btn">概念小教室</button><button id="replay" class="btn">重看開場</button><button id="toFree" class="btn">自由實驗</button><button id="reset" class="btn">清除進度</button></div>
+  </div>
 </section>
 
+<div id="flow" role="status" aria-label="目前學習流程" hidden></div>
 <div id="hud" hidden>
   <div id="read"><div><span class="pill green" id="icE">研發能量</span><b id="hudEnergy"></b></div><div><span class="pill red" id="icD">隕石距離</span><b id="hudDist"></b></div></div>
   <div id="head"><i class="bk l"></i><p><b id="mNo"></b> <span id="mName"></span></p><i class="bk r"></i></div>

@@ -49,3 +49,12 @@ export const MENU = [
   { title: '任務二', items: [['2-1', '組合防護盾'], ['2-2', '啟動隕石防護盾']] },
   { title: '任務三', items: [['3-1', '提升防護盾能量'], ['3-2-1', '改變魔法石方向'], ['3-2-2', '改變火種源方向'], ['3-2-3', '兩個一起改變'], ['3-3', '解開隱形力場封印'], ['3-4', '即刻防禦']] },
 ];
+// 概念小教室：一頁一個概念，都用起始狀態（正極向上、N 極向上）說明，不透露任務答案
+export const LESSON = {
+  before: { learn: '動手之前，先認識三個概念。\n等一下你會用到它們！', play: '剛才你都親手試過了。\n現在把背後的道理整理清楚！' },
+  pages: [
+    { title: '磁力線：從 N 到 S', coil: false, layers: { field: true, current: false, force: false }, text: '在磁鐵外面，磁力線從 N 極走到 S 極。N 極向上時，磁鐵旁邊的磁力向下。' },
+    { title: '電流：從正極流出', coil: true, layers: { field: false, current: true, force: false }, text: '電流從火種源的正極流出，沿著線圈兩側流到魔法石，再回到負極。' },
+    { title: '受力：右手開掌定則', coil: true, hand: true, layers: { field: true, current: true, force: true }, text: '張開右手，拇指比電流，四指比磁力線，掌心推出去的方向就是受力。\n以 C 點為例：電流流向磁鐵，磁力向下，受力朝向設計圖的下緣。' },
+  ],
+};

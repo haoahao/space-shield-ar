@@ -32,13 +32,23 @@ export class Mission {
 // 最後的風暴：選一種作法，讓防護盾轉到指定方向
 export const stormSolved = (state, need) => spinDirection(state) === need && (state.positiveUp !== START.positiveUp || state.northUp !== START.northUp);
 
+// 兩種學習流程。差別只有概念小教室放在任務之前或之後
+export const FLOWS = {
+  learn: { name: '先學後玩', parts: ['學', '玩', '驗收'], order: ['lesson', ...ORDER, '3-4'] },
+  play: { name: '先玩後學', parts: ['玩', '學', '驗收'], order: [...ORDER, 'lesson', '3-4'] },
+};
+export const partOf = (id) => (id === 'lesson' ? '學' : id === '3-4' ? '驗收' : '玩');
+
 export class Progress {
-  constructor(saved) { const list = Array.isArray(saved?.done) ? saved.done.filter((x) => LEVELS[x]) : []; this.done = new Set(list); this.introSeen = saved?.introSeen === true; this.stormCleared = saved?.stormCleared === true; }
+  constructor(saved) { const list = Array.isArray(saved?.done) ? saved.done.filter((x) => LEVELS[x]) : []; this.done = new Set(list); this.introSeen = saved?.introSeen === true; this.lessonDone = saved?.lessonDone === true; this.flow = FLOWS[saved?.flow] ? saved.flow : 'learn'; this.stormCleared = saved?.stormCleared === true; }
   get energy() { return [...this.done].reduce((s, id) => s + LEVELS[id].points, 0); }
   complete(id) { if (!LEVELS[id] || this.done.has(id)) return 0; this.done.add(id); return LEVELS[id].points; }
   unlocked(id) { const i = ORDER.indexOf(id); return i === 0 || (i > 0 && this.done.has(ORDER[i - 1])) || this.done.has(id); }
+  finished(id) { return id === 'lesson' ? this.lessonDone : id === '3-4' ? this.stormCleared : this.done.has(id); }
+  // 依目前流程，下一個該進行的階段
+  get nextStage() { return FLOWS[this.flow].order.find((id) => !this.finished(id)) ?? null; }
   get next() { return ORDER.find((id) => !this.done.has(id)) ?? null; }
   // 只推動劇情：每完成一小關，隕石距離更近，不會變成負數
   get distance() { return Math.max(0, 1000 - 300 * this.done.size); }
-  toJSON() { return { done: [...this.done], introSeen: this.introSeen, stormCleared: this.stormCleared }; }
+  toJSON() { return { done: [...this.done], introSeen: this.introSeen, stormCleared: this.stormCleared, lessonDone: this.lessonDone, flow: this.flow }; }
 }

@@ -1,10 +1,10 @@
 // 遊戲主流程：畫面切換、任務步驟、按鈕。規則在 game.js，文字在 story.js。版面依 2017 年原版。
 import { spinDirection, spinName, stepAngle, fieldAtCoil } from './physics.js';
-import { Mission, Progress, LEVELS, GOAL, START, stormSolved } from './game.js';
-import { CAST, INTRO, BRIEF, LEVEL_TEXT, CAUSES, EXPLAIN, DONE, STORM, MENU } from './story.js';
+import { Mission, Progress, LEVELS, GOAL, START, FLOWS, partOf, stormSolved } from './game.js';
+import { CAST, INTRO, BRIEF, LEVEL_TEXT, CAUSES, EXPLAIN, DONE, STORM, MENU, LESSON } from './story.js';
 import { Stage } from './scene.js';
 import { ARSession } from './ar.js';
-import { PORTRAIT, STARS, BOLT, ROCK, LIST, BOOK } from './art.js';
+import { PORTRAIT, STARS, BOLT, ROCK, LIST, BOOK, HAND } from './art.js';
 
 const FOV_KEY = 'spaceshield.fov', SAVE_KEY = 'spaceshield.save2', SPEED = 0.8;
 const $ = (id) => document.getElementById(id), body = document.body;
@@ -27,11 +27,16 @@ const base = () => (ar.active ? 'none' : 'board');
 
 // ---------- 畫面 ----------
 function show(name) {
-  epoch++; screen = name; body.dataset.screen = name; tickFn = null; playing = true; stage.frozen = false;
-  $('menu').hidden = name !== 'menu'; $('hud').hidden = !['mission', 'storm', 'free'].includes(name); $('talk').hidden = $('award').hidden = $('quick').hidden = $('finish').hidden = true; $('panel').innerHTML = ''; $('panel').className = '';
+  epoch++; body.classList.remove('cover'); $('hud').style.visibility = ''; screen = name; body.dataset.screen = name; tickFn = null; playing = true; stage.frozen = false;
+  $('menu').hidden = name !== 'menu'; $('hud').hidden = !['mission', 'storm', 'free', 'lesson'].includes(name); $('talk').hidden = $('award').hidden = $('quick').hidden = $('finish').hidden = true; $('panel').innerHTML = ''; $('panel').className = '';
   if ($('hud').hidden && ar.active) stopAR();
   stage.storm.on = false; stage.shield.want = 0; stage.setLayers({ current: false, field: false, force: false }); stage.setArrow(false); topSpeed = SPEED;
-  stage.setView(name === 'menu' ? 'lab' : base()); setTop(false); drift = 0; closeBoxes(); layout();
+  stage.setView(name === 'menu' ? 'lab' : base()); setTop(false); drift = 0; closeBoxes(); layout(); drawFlow();
+}
+// 畫面上方提示：目前流程與所在階段
+function drawFlow() {
+  const id = screen === 'lesson' ? 'lesson' : screen === 'storm' ? '3-4' : screen === 'mission' ? '3-2' : null, f = FLOWS[progress.flow], el = $('flow'); el.hidden = !id; if (!id) return;
+  const at = f.parts.indexOf(partOf(id)); el.innerHTML = `<b>${f.name}</b>${f.parts.map((p, i) => `<span class="${i === at ? 'on' : i < at ? 'ok' : ''}"${i === at ? ' aria-current="step"' : ''}>${i + 1} ${p}</span>`).join('▸')}`;
 }
 function layout() {
   const side = !$('hud').hidden && innerWidth > innerHeight;
@@ -39,14 +44,18 @@ function layout() {
 }
 function setTop(on) { press($('top'), on); aim = { ...(on ? TOP : HOME) }; }
 function put(s, coil, now = true) { state = { ...s }; stage.setPoles(s.positiveUp, s.northUp, now); stage.setCoil(coil, now); spinning = coil; if (!coil) { speed = 0; angle = 0; } }
-const levelBtn = ([id, n], cls) => { const made = !!LEVELS[id] || id === '3-4', open = id === '3-4' ? !progress.next : made && progress.unlocked(id), done = id === '3-4' ? progress.stormCleared : progress.done.has(id); return `<button data-id="${id}" class="${cls} ${id === (progress.next ?? (progress.stormCleared ? '' : '3-4')) ? 'now' : ''} ${done ? 'done' : ''}" title="${n}" aria-label="${id} ${n}${made ? '' : '，製作中'}" ${open ? '' : 'disabled'}>${id}</button>`; };
+const levelBtn = ([id, n], cls) => { const made = !!LEVELS[id] || id === '3-4', open = id === '3-4' ? !progress.next && progress.lessonDone : made && progress.unlocked(id), done = id === '3-4' ? progress.stormCleared : progress.done.has(id); return `<button data-id="${id}" class="${cls} ${id === progress.nextStage ? 'now' : ''} ${done ? 'done' : ''}" title="${n}" aria-label="${id} ${n}${made ? '' : '，製作中'}" ${open ? '' : 'disabled'}>${id}</button>`; };
 function showMenu() {
   mission = null; show('menu'); put(START, true); stage.shield.want = 0.55; aim = { az: -0.3, el: 0.24, d: 520, look: 46 }; cam = { ...aim }; drift = 0.03;
-  const next = progress.next; $('left').innerHTML = MENU[0].items.map((i) => levelBtn(i, '')).join(''); $('right').innerHTML = [...MENU[1].items, ...MENU[2].items].map((i) => levelBtn(i, '')).join('');
-  $('menuHint').textContent = !progress.introSeen ? '目前可以玩任務 3-2 與 3-4，其他任務製作中' : next ? `下一關：${next} ${LEVEL_TEXT[next].name}　研發能量 ${progress.energy}／${GOAL}` : progress.stormCleared ? '任務 3-2 與 3-4 完成！其他任務製作中' : '風暴來襲！挑戰 3-4 即刻防禦';
+  const next = progress.nextStage, name = next === 'lesson' ? '概念小教室' : next === '3-4' ? '3-4 即刻防禦' : next && `${next} ${LEVEL_TEXT[next].name}`;
+  $('left').innerHTML = MENU[0].items.map((i) => levelBtn(i, '')).join(''); $('right').innerHTML = [...MENU[1].items, ...MENU[2].items].map((i) => levelBtn(i, '')).join('');
+  $('menuHint').textContent = !progress.introSeen ? '目前可以玩任務 3-2 與 3-4，其他任務製作中' : next ? `下一步：${name}　研發能量 ${progress.energy}／${GOAL}` : '任務 3-2 與 3-4 完成！其他任務製作中';
+  for (const b of $('pick').querySelectorAll('button')) press(b, b.dataset.flow === progress.flow);
   $('play').textContent = progress.introSeen ? '繼續遊戲' : '開始遊戲'; $('replay').hidden = !progress.introSeen;
 }
-const go = (id) => (id === '3-4' ? startStorm() : startMission(id)), onward = () => go(progress.next ?? '3-4');
+// 先學後玩時，還沒上過小教室就點任務，會先進小教室
+const go = (id) => (id === 'lesson' || (LEVELS[id] && progress.flow === 'learn' && !progress.lessonDone) ? startLesson() : id === '3-4' ? startStorm() : startMission(id));
+const onward = () => { const n = progress.nextStage; if (n) go(n); else showMenu(); };
 
 // ---------- 對話：逐字顯示。中途離開回傳 false ----------
 let advance = null;
@@ -64,7 +73,7 @@ async function talk(lines) {
     }
     if (me !== epoch) return false; if (act === 'skip') break;
   }
-  T.hidden = true; $('hud').style.visibility = ''; stage.renderer.domElement.style.background = ''; if (screen !== 'intro') stage.setView(base()); return true;
+  T.hidden = true; body.classList.remove('cover'); $('hud').style.visibility = ''; stage.renderer.domElement.style.background = ''; if (screen !== 'intro') stage.setView(base()); return true;
 }
 $('next').onclick = () => advance?.(false); $('skip').onclick = () => advance?.(true);
 function award(text, again) { const me = epoch; $('award').hidden = false; $('awardText').textContent = text; $('awardAgain').hidden = !again; return new Promise((r) => { const end = (v) => { $('award').hidden = true; if (me === epoch) r(v); }; $('awardOk').onclick = () => end('ok'); $('awardAgain').onclick = () => end('again'); }); }
@@ -112,6 +121,18 @@ function setPole(k, v) {
   put({ ...state, [k]: v }, screen === 'free' && stage.coilOn, false); if (screen === 'storm') drawStorm(); else drawFree();
 }
 
+// ---------- 概念小教室 ----------
+let page = 0;
+async function startLesson() {
+  mission = null; show('lesson'); put(START, false); $('mNo').textContent = '概念小教室'; $('mName').textContent = '單極馬達的原理'; hud(); page = 0;
+  if (await talk([{ scene: 'room', who: 'bosh', text: LESSON.before[progress.flow] }])) drawLesson();
+}
+function drawLesson() {
+  const P = LESSON.pages, l = P[page], last = page === P.length - 1; put(START, l.coil, false); stage.frozen = true; playing = false; speed = 0; angle = 0; stage.setLayers(l.layers);
+  $('panel').innerHTML = `<h3>概念 ${page + 1}／${P.length}</h3><h4>${l.title}</h4>${l.hand ? `<div class="hand">${HAND}</div>` : ''}<p style="white-space:pre-line">${l.text}</p><div class="r">${page ? '<button class="btn" data-page="-1">上一頁</button>' : ''}<button class="btn y big" data-page="1">${!last ? '下一頁' : progress.flow === 'learn' ? '學會了，開始任務' : '學會了，接受考驗'}</button></div>`; $('panel').scrollTop = 0;
+}
+function turnPage(d) { if (page + d >= LESSON.pages.length) { progress.lessonDone = true; save(); onward(); } else if (page + d >= 0) { page += d; drawLesson(); } }
+
 // ---------- 3-4 即刻防禦 ----------
 let storm = null; const NEED = 1, LIMIT = 20;
 async function startStorm() {
@@ -148,6 +169,7 @@ $('panel').addEventListener('click', async (e) => {
   if (d.layer) { stage.setLayers({ [d.layer]: !stage.layers[d.layer] }); press(b, stage.layers[d.layer]); return; }
   if (d.play) { playing = d.play === '1'; return; }
   if (d.shield) { stage.shield.want = stage.shield.want ? 0 : 1; press(b, stage.shield.want > 0); return; }
+  if (d.page) { turnPage(+d.page); return; }
   if (d.step) { if (mission?.move(+d.step)) applyStep(); return; }
   if (d.set) { setPole(d.set, d.v === '1'); return; }
   if (screen === 'mission') {
@@ -162,10 +184,11 @@ $('panel').addEventListener('click', async (e) => {
   } else if (screen === 'storm' && b.id === 'ok') { if (storm.phase === 'choose') { if (stage.settled) launch(); } else if (storm.phase === 'fail') startStorm(); else if (storm.phase === 'win') showMenu(); } else if (screen === 'free' && b.id === 'ok') { if (stage.settled) { put(state, !stage.coilOn, false); drawFree(); } }
 });
 for (const id of ['left', 'right', 'quick']) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.id) go(b.dataset.id); else if (b.dataset.home) showMenu(); else if (b.dataset.free) startFree(); });
-$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + '<div><button class="btn" data-free="1">自由實驗</button><button class="btn" data-home="1">回主選單</button></div>'; };
-$('play').onclick = () => (progress.introSeen ? (progress.next || !progress.stormCleared ? onward() : startFree()) : intro()); $('replay').onclick = intro; $('toFree').onclick = startFree;
+$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + '<div><button class="btn" data-id="lesson">概念小教室</button><button class="btn" data-free="1">自由實驗</button><button class="btn" data-home="1">回主選單</button></div>'; };
+$('play').onclick = () => (progress.introSeen ? (progress.nextStage ? onward() : startFree()) : intro()); $('replay').onclick = intro; $('toFree').onclick = startFree; $('toLesson').onclick = startLesson;
+$('pick').onclick = (e) => { const f = e.target.closest('button')?.dataset.flow; if (!f || f === progress.flow) return; const used = progress.energy > 0 || progress.lessonDone; progress.flow = f; save(); showMenu(); if (used) note(`已改成「${FLOWS[f].name}」，但保留原本的進度。要從頭走這個流程，請按「清除進度」。`); };
 $('style').onclick = () => { const on = $('style').getAttribute('aria-pressed') !== 'true'; press($('style'), on); stage.setStyle(on); };
-let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = '清除進度'; }, 4000); return; } sure = 0; $('reset').textContent = '清除進度'; const seen = progress.introSeen; progress = new Progress({ introSeen: seen }); save(); showMenu(); };
+let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = '清除進度'; }, 4000); return; } sure = 0; $('reset').textContent = '清除進度'; progress = new Progress({ introSeen: progress.introSeen, flow: progress.flow }); save(); showMenu(); };
 
 // ---------- AR 與模擬切換；任務進度不受影響 ----------
 function closeBoxes() { $('calibBox').hidden = $('statBox').hidden = true; for (const b of ['calib', 'stats']) press($(b), false); stage.guide.visible = false; $('panel').style.visibility = ''; }
