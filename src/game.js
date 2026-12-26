@@ -1,6 +1,8 @@
 // 遊戲規則：關卡流程、點數、進度。純邏輯，不碰畫面。
 import { spinDirection } from './physics.js';
 
+// 解釋階段一次只加一樣：磁力線 → 電流 → 受力，都看完才轉動（論文建議：先靜態，再逐步動態）
+export const EXPLAIN_STEPS = 4;
 export const GOAL = 200, START = { positiveUp: true, northUp: true };
 export const LEVELS = {
   '3-2-1': { points: 5, target: { positiveUp: true, northUp: false }, cause: 'field' },
@@ -12,14 +14,18 @@ const same = (a, b) => a.positiveUp === b.positiveUp && a.northUp === b.northUp;
 
 // 一關：predict → do → observe → explain。沒有送出預測，後面的資訊都不開放。
 export class Mission {
-  constructor(id) { this.id = id; this.level = LEVELS[id]; this.phase = 'predict'; this.state = { ...START }; this.tries = 0; this.prediction = null; }
+  constructor(id) { this.id = id; this.level = LEVELS[id]; this.phase = 'predict'; this.state = { ...START }; this.tries = 0; this.step = 0; this.prediction = null; }
   get answer() { return spinDirection(this.level.target); }
   get layersOpen() { return this.phase === 'explain'; }
   predict(dir, cause) { if (this.phase !== 'predict' || ![1, -1].includes(dir) || !cause) return false; this.prediction = { dir, cause }; this.phase = 'do'; return true; }
   flip(part) { if (this.phase !== 'do') return false; const k = part === 'battery' ? 'positiveUp' : 'northUp'; this.state = { ...this.state, [k]: !this.state[k] }; return true; }
   get ready() { return same(this.state, this.level.target); }
   power() { if (this.phase !== 'do' || !this.ready) return false; this.phase = 'observe'; return true; }
-  observe(dir) { if (this.phase !== 'observe') return null; this.tries++; const ok = dir === this.answer; if (ok) this.phase = 'explain'; return ok; }
+  observe(dir) { if (this.phase !== 'observe') return null; this.tries++; const ok = dir === this.answer; if (ok) { this.phase = 'explain'; this.step = 1; } return ok; }
+  move(d) { if (this.phase !== 'explain') return false; const n = this.step + d; if (n < 1 || n > EXPLAIN_STEPS) return false; this.step = n; return true; }
+  get layers() { return { field: this.step >= 1, current: this.step >= 2, force: this.step >= 3 }; }
+  get moving() { return this.step === EXPLAIN_STEPS; }
+  get canFinish() { return this.phase === 'explain' && this.moving; }
   get review() { return { dirRight: this.prediction.dir === this.answer, causeRight: this.prediction.cause === this.level.cause }; }
 }
 

@@ -80,8 +80,8 @@ export class Stage {
     const on = this.coilOn && this.settled; this.rig.setLit(on);
     this.rig.flow.group.visible = this.layers.current && on; this.field.group.visible = this.layers.field; this.force.group.visible = this.layers.force && on; this.force.parts(this.layers.current, this.layers.field);
     this.arrow.visible = this.arrowOn; this.arrow.scale.y = turns > 0 ? 1 : -1;
-    if (this.rig.flow.group.visible) this.rig.flow.update(dt, this.state.positiveUp);
-    if (this.field.group.visible) this.field.update(dt, this.state.northUp);
+    if (this.rig.flow.group.visible) this.rig.flow.update(this.frozen ? 0 : dt, this.state.positiveUp);
+    if (this.field.group.visible) this.field.update(this.frozen ? 0 : dt, this.state.northUp);
     this.shield.update(dt, turns); this.storm.update(dt, this.shield);
     if (this.lab.visible) this.lab.earth.rotation.y += dt * 0.012;
     this.nova.u.t.value += dt; if (this.view === 'room') this.room.tick(dt, this.nova.u.asp.value);

@@ -13,3 +13,8 @@ test('點數：三小關共 20，重玩不重複加', () => { const p = new Prog
 test('依序解鎖；存檔損壞時從頭開始', () => { const p = new Progress(); assert.equal(p.unlocked('3-2-2'), false); p.complete('3-2-1'); assert.equal(p.unlocked('3-2-2'), true); assert.deepEqual([...new Progress(JSON.parse(JSON.stringify(p))).done], ['3-2-1']); for (const bad of [null, 5, { done: 'x' }, { done: ['9-9'] }]) assert.equal(new Progress(bad).energy, 0); });
 test('風暴：只翻一個可以擋下，不翻或都翻不行', () => { assert.equal(stormSolved(START, 1), false); assert.equal(stormSolved({ positiveUp: false, northUp: true }, 1), true); assert.equal(stormSolved({ positiveUp: true, northUp: false }, 1), true); assert.equal(stormSolved({ positiveUp: false, northUp: false }, 1), false); });
 test('每一關的文字齊全，選單包含每一關', () => { const ids = MENU.flatMap((g) => g.items.map((i) => i[0])); for (const id of Object.keys(LEVELS)) { assert.ok(BRIEF[id].length && LEVEL_TEXT[id] && EXPLAIN[id]); assert.ok(ids.includes(id)); } });
+test('解釋分四步：一次只多一種圖層，最後一步才動，才能完成', () => {
+  const m = play('3-2-1'); assert.equal(m.move(1), false); m.power(); m.observe(1); const seen = [];
+  do seen.push([Object.values(m.layers).filter(Boolean).length, m.moving, m.canFinish]); while (m.move(1));
+  assert.deepEqual(seen, [[1, false, false], [2, false, false], [3, false, false], [3, true, true]]); assert.equal(m.move(-1), true); assert.equal(m.canFinish, false);
+});

@@ -27,7 +27,7 @@ const base = () => (ar.active ? 'none' : 'board');
 
 // ---------- 畫面 ----------
 function show(name) {
-  epoch++; screen = name; body.dataset.screen = name; tickFn = null; playing = true;
+  epoch++; screen = name; body.dataset.screen = name; tickFn = null; playing = true; stage.frozen = false;
   $('menu').hidden = name !== 'menu'; $('hud').hidden = !['mission', 'storm', 'free'].includes(name); $('talk').hidden = $('award').hidden = $('quick').hidden = $('finish').hidden = true; $('panel').innerHTML = ''; $('panel').className = '';
   if ($('hud').hidden && ar.active) stopAR();
   stage.storm.on = false; stage.shield.want = 0; stage.setLayers({ current: false, field: false, force: false }); stage.setArrow(false); topSpeed = SPEED;
@@ -78,21 +78,34 @@ const pole = (k, v, t, on) => `<button class="btn" data-set="${k}" data-v="${v ?
 const poles = () => `<table><tr><td>火種源方向：</td><td>${pole('positiveUp', true, '正極向上', state.positiveUp)}</td><td>${pole('positiveUp', false, '正極向下', !state.positiveUp)}</td></tr><tr><td>魔法石方向：</td><td>${pole('northUp', true, 'N極向上', state.northUp)}</td><td>${pole('northUp', false, 'N極向下', !state.northUp)}</td></tr></table>`;
 const layerBtns = () => `<div class="r">${[['current', '電流'], ['field', '磁力線'], ['force', '受力']].map(([k, n]) => `<button class="btn" data-layer="${k}" aria-pressed="${stage.layers[k]}">${n}</button>`).join('')}</div>`;
 const slider = () => `<div class="slide"><label class="s" for="spd">軌道速度調整拉桿</label><input id="spd" type="range" min="0" max="2" step="0.05" value="${topSpeed}" style="--v:${topSpeed * 50}%"><div class="r"><button class="pb" data-play="1">PLAY</button><button class="pb" data-play="0">STOP</button></div></div>`;
-const facts = () => `<table class="left"><tr><td class="v">B、C 兩點位置</td><td>磁力向${fieldAtCoil(state.northUp)[2] > 0 ? '上' : '下'}</td></tr><tr><td class="v">A、D 兩點位置</td><td>電流向${state.positiveUp ? '外' : '內'}</td></tr></table>`;
 function hud() { $('hudEnergy').textContent = progress.energy; $('hudDist').textContent = progress.distance; }
 async function startMission(id) {
   mission = new Mission(id); show('mission'); put(START, true); $('mNo').textContent = '任務3-2'; $('mName').textContent = '變換隱形力場方向'; hud();
   if (await talk(BRIEF[id])) drawMission();
 }
+// 解釋：一次只多看一樣東西，前三步畫面靜止
+function explainView(m) {
+  const r = m.review, c = CAUSES.find(([k]) => k === m.prediction.cause)[1], up = fieldAtCoil(state.northUp)[2] > 0 ? '上' : '下', diff = (k) => (m.level.cause === k || m.level.cause === 'both' ? '和一開始<b>相反</b>' : '和一開始相同');
+  const text = [
+    `<h4>1　先看磁力線</h4><p>磁鐵旁邊的 B、C 兩點，磁力向${up}，${diff('field')}。</p>`,
+    `<h4>2　加上電流</h4><p>A、D 兩點的電流向${state.positiveUp ? '外' : '內'}，${diff('current')}。</p>`,
+    '<h4>3　產生受力</h4><p>電流遇到磁力，線圈兩側各受一個力。兩個力方向相反，合起來就推動線圈旋轉。</p>',
+    `<h4>4　動起來：${spinName(m.answer)}</h4><p>${EXPLAIN[m.id]}</p><p class="s">你的預測：${spinName(m.prediction.dir)}，<span class="${r.dirRight ? 'good' : 'off'}">${r.dirRight ? '正確' : '和實際不同'}</span>　理由：${c}，<span class="${r.causeRight ? 'good' : 'off'}">${r.causeRight ? '正確' : '再想想看'}</span></p>${layerBtns()}${slider()}<p class="s">看完後，點右上角的「完成任務」。</p>`][m.step - 1];
+  return `<div class="dots" role="img" aria-label="第 ${m.step} 步，共 4 步">${[1, 2, 3, 4].map((n) => `<i class="${n <= m.step ? 'on' : ''}"></i>`).join('')}</div>${text}<div class="r">${m.step > 1 ? '<button class="btn" data-step="-1">上一步</button>' : ''}${m.moving ? '' : '<button class="btn y big" data-step="1">下一步</button>'}</div>`;
+}
+function applyStep() {
+  const m = mission; stage.setLayers(m.layers); stage.frozen = !m.moving; playing = m.moving; topSpeed = 0.15; stage.setArrow(m.moving);
+  if (!m.moving) { speed = 0; angle = 0; } drawMission();
+}
 function drawMission(extra = '') {
-  const m = mission, t = LEVEL_TEXT[m.id], top = `<h3>隱形力場方向控制區</h3><h4>防禦策略：${t.plan}</h4>`; let h = ''; hud(); $('finish').hidden = m.phase !== 'explain';
+  const m = mission, t = LEVEL_TEXT[m.id], top = `<h3>隱形力場方向控制區</h3><h4>防禦策略：${t.plan}</h4>`; let h = ''; hud(); $('finish').hidden = !m.canFinish;
   if (m.phase === 'predict') h = `<p class="s">現在正極向上、N 極向上，從上往下看是<b>順時針</b>旋轉。</p><p>${t.task}<br>你預測會怎麼旋轉？</p><div class="r" data-pick="dir">${dirBtn(1)}${dirBtn(-1)}</div><p class="s">為什麼？</p><div class="r" data-pick="cause">${CAUSES.map(([k, n]) => `<button class="btn" data-cause="${k}" aria-pressed="false">${n}</button>`).join('')}</div><button id="ok" class="btn y big" disabled>送出預測</button>`;
   if (m.phase === 'do') h = `<p>${t.task}</p>${poles()}<button id="ok" class="btn y big" ${m.ready ? '' : 'disabled'}>放上線圈</button><p class="s">${m.ready ? '擺好了！放上能量軌道，觀察旋轉。' : '擺成任務要的樣子，才能放上線圈。'}</p>`;
   if (m.phase === 'observe') h = `<p>從上往下看，線圈實際怎麼旋轉？<br><span class="s">${ar.active ? '從上方看會更清楚。' : '按左邊「從上方看」會更清楚。'}</span></p><div class="r">${dirBtn(1)}${dirBtn(-1)}</div>${extra}`;
-  if (m.phase === 'explain') { const r = m.review, c = CAUSES.find(([k]) => k === m.prediction.cause)[1]; h = `<p class="left">預測：${spinName(m.prediction.dir)}，<span class="${r.dirRight ? 'good' : 'off'}">${r.dirRight ? '正確' : `實際是${spinName(m.answer)}`}</span><br>理由：${c}，<span class="${r.causeRight ? 'good' : 'off'}">${r.causeRight ? '正確' : '再想想看'}</span></p>${facts()}<p class="left">${EXPLAIN[m.id]}</p>${layerBtns()}${slider()}<p class="s">看完後，點右上角的「完成任務」。</p>`; }
+  if (m.phase === 'explain') h = explainView(m);
   $('panel').innerHTML = top + h; $('panel').scrollTop = 0;
 }
-$('finish').onclick = async () => { if (mission?.phase !== 'explain') return; $('finish').hidden = true; $('panel').innerHTML = ''; mission.gained = progress.complete(mission.id); save(); hud(); if (await talk(DONE[mission.id])) onward(); };
+$('finish').onclick = async () => { if (!mission?.canFinish) return; $('finish').hidden = true; $('panel').innerHTML = ''; mission.gained = progress.complete(mission.id); save(); hud(); if (await talk(DONE[mission.id])) onward(); };
 function setPole(k, v) {
   if (!stage.settled || state[k] === v) return;
   if (screen === 'mission') { if (!mission.flip(k === 'positiveUp' ? 'battery' : 'magnet')) return; put(mission.state, false, false); drawMission(); return; }
@@ -135,13 +148,14 @@ $('panel').addEventListener('click', async (e) => {
   if (d.layer) { stage.setLayers({ [d.layer]: !stage.layers[d.layer] }); press(b, stage.layers[d.layer]); return; }
   if (d.play) { playing = d.play === '1'; return; }
   if (d.shield) { stage.shield.want = stage.shield.want ? 0 : 1; press(b, stage.shield.want > 0); return; }
+  if (d.step) { if (mission?.move(+d.step)) applyStep(); return; }
   if (d.set) { setPole(d.set, d.v === '1'); return; }
   if (screen === 'mission') {
     if (mission.phase === 'predict' && (d.dir || d.cause)) { for (const x of b.parentElement.children) press(x, x === b); $('ok').disabled = $('panel').querySelectorAll('[aria-pressed=true]').length < 2; return; }
     if (mission.phase === 'observe' && d.dir && speed > SPEED * 0.6) {
       if (!mission.observe(+d.dir)) { drawMission('<p class="off">和實際的方向不一樣，換到從上方看，再看一次。</p>'); return; }
       const m = mission, me = epoch, pick = await award(m.review.dirRight ? '隱形力場方向預測正確' : '成功變換隱形力場方向', true); if (me !== epoch) return; if (pick === 'again') { startMission(m.id); return; }
-      topSpeed = 0.15; stage.shield.want = 0; stage.setLayers({ current: true, field: true, force: true }); stage.setArrow(true); setTop(false); drawMission(); return;
+      stage.shield.want = 0; setTop(false); applyStep(); return;
     }
     if (b.id !== 'ok') return;
     if (mission.phase === 'predict') { const v = (s) => $('panel').querySelector(`[data-pick=${s}] [aria-pressed=true]`)?.dataset; if (mission.predict(+v('dir').dir, v('cause').cause)) { put(START, false, false); drawMission(); } } else if (mission.phase === 'do' && stage.settled && mission.power()) { put(state, true, false); stage.shield.want = 0.4; drawMission(); }
