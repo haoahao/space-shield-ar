@@ -53,6 +53,9 @@ export class Stage {
     // 黃色對焦框：認到設計圖時出現
     this.frame = new THREE.Group(); const fy = new THREE.MeshBasicMaterial({ color: 0xffee1f, toneMapped: false }); const bar = (w, h, x, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), fy); m.position.set(x, y, 0.4); this.frame.add(m); };
     for (const s of [-1, 1]) for (const q of [-1, 1]) for (const o of [0, 9]) bar(5, 34, s * (86 + o), q * 22); for (const s of [-1, 1]) for (const q of [-1, 1]) bar(68, 1.1, s * 42, q * 44); this.frame.visible = false; this.root.add(this.frame);
+    // 手指點選用的隱形範圍，比實物大一點
+    const hit = (g, name, parent, z, turn) => { const m = new THREE.Mesh(g); m.visible = false; m.name = name; m.position.z = z; if (turn) m.rotation.x = Math.PI / 2; parent.add(m); return m; };
+    this.hits = [hit(new THREE.CylinderGeometry(21, 21, 20, 20), 'magnet', this.root, 7, true), hit(new THREE.CylinderGeometry(S.battR + 1, S.battR + 1, S.battH, 20), 'battery', this.root, S.base + S.battH / 2, true), hit(new THREE.BoxGeometry(80, 14, 90), 'coil', this.coil, 48)]; this.ray = new THREE.Raycaster();
     this.root.add(this.contact, this.battery, this.magnet.group, this.occluder, this.guide, this.coil, this.arrow);
   }
   setReal(real) { this.real = real; this.battery.visible = !real; this.magnet.group.visible = this.contact.visible = !real; this.occluder.visible = real; }
@@ -122,7 +125,12 @@ export class Stage {
     } else { c.aspect = w / h; c.fov = 40; c.near = 2; c.far = 6000; c.setViewOffset(w, h, -this.shift[0], this.shift[1], w, h); c.updateProjectionMatrix(); }
     this.nova.u.asp.value = w / h;
   }
-  // 測試用：模型座標（公釐）→ 畫面像素
+  // 手指點到什麼：magnet、battery、coil 或 null
+  pick(x, y) {
+    if (!this.root.visible) return null; const e = this.renderer.domElement; this.scene.updateMatrixWorld(true);
+    this.ray.setFromCamera(new THREE.Vector2((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2), this.camera); return this.ray.intersectObjects(this.hits, false)[0]?.object.name ?? null;
+  }
+  // 模型座標（公釐）→ 畫面像素
   project(x, y, z) {
     this.scene.updateMatrixWorld(true);
     const v = new THREE.Vector3(x, y, z).applyMatrix4(this.root.matrixWorld).project(this.camera), e = this.renderer.domElement;

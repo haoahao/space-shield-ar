@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#061a22">
+<meta name="apple-mobile-web-app-title" content="幻影迴旋">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="assets/icon.png">
 <title>幻影迴旋：星際傳奇</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,9 +22,18 @@
   </div>
   <div id="menuLow">
   <p id="menuHint"></p>
-  <div id="pick" role="group" aria-label="學習流程"><span>學習流程</span><button class="btn" data-flow="learn">先學後玩</button><button class="btn" data-flow="play">先玩後學</button></div>
-  <div id="menuActs"><button id="toLesson" class="btn">概念小教室</button><button id="replay" class="btn">重看開場</button><button id="toFree" class="btn">自由實驗</button><button id="reset" class="btn">清除進度</button></div>
+  <div id="menuActs"><button id="toLesson" class="btn">概念小教室</button><button id="replay" class="btn">重看開場</button><button id="toFree" class="btn">自由實驗</button><a class="btn" id="print" href="assets/設計圖_原版風格_A4列印.pdf" target="_blank" rel="noopener">列印設計圖</a><button id="reset" class="btn">清除進度</button></div>
   </div>
+</section>
+
+<section id="choose" hidden>
+  <h2>請選擇學習流程</h2>
+  <div id="cards">
+    <button data-flow="learn"><b>先學後玩</b><ol><li>學：概念小教室</li><li>玩：動手做任務</li><li>驗收：最後的考驗</li></ol><span>選這個</span></button>
+    <button data-flow="play"><b>先玩後學</b><ol><li>玩：動手做任務</li><li>學：概念小教室</li><li>驗收：最後的考驗</li></ol><span>選這個</span></button>
+  </div>
+  <p>先把「隱形力場設計圖」平放在桌上。開始後會開啟鏡頭，請按「允許」。</p>
+  <button id="back" class="btn">回主選單</button>
 </section>
 
 <div id="flow" role="status" aria-label="目前學習流程" hidden></div>
@@ -46,6 +58,7 @@
   <strong id="who"></strong><button id="next" class="next">Next</button><button id="skip">跳過</button>
 </section>
 <section id="award" hidden role="dialog" aria-modal="true"><div class="stars"></div><div class="plate"><i></i><i></i><i></i><i></i><p id="awardText"></p></div><div class="row"><button id="awardOk" class="btn y big">確認</button><button id="awardAgain" class="btn y big">再次挑戰</button></div></section>
+<div id="tips" aria-hidden="true" hidden><i>點電池翻面</i><i>點磁鐵翻面</i></div>
 <p id="msg" role="alert"></p>
 <noscript>這個網頁需要開啟 JavaScript。</noscript>
 <script type="module" src="src/main.js"></script>

@@ -6,7 +6,7 @@ import { Stage } from './scene.js';
 import { ARSession } from './ar.js';
 import { PORTRAIT, STARS, BOLT, ROCK, LIST, BOOK, HAND } from './art.js';
 
-const FOV_KEY = 'spaceshield.fov', study = studyFlow(location.search), SAVE_KEY = study ? `spaceshield.study.${study}` : 'spaceshield.save2', SPEED = 0.8;
+const FOV_KEY = 'spaceshield.fov', study = studyFlow(location.search), SAVE_KEY = study ? `spaceshield.study.${study}` : 'spaceshield.save3', SPEED = 0.8;
 const $ = (id) => document.getElementById(id), body = document.body;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 私密瀏覽時不記 */ } } };
 let saved = null; try { saved = JSON.parse(store.get(SAVE_KEY)); } catch { /* 存檔壞了就重來 */ }
@@ -20,7 +20,7 @@ let state = { ...START }, spinning = false, playing = true, speed = 0, angle = 0
 const HOME = { az: 0.2, el: 0.5, d: 300, look: 40 }, TOP = { az: 0, el: 1.5, d: 330, look: 30 };
 let aim = { ...HOME }, cam = { ...HOME }, drift = 0;
 
-const resetName = study ? '換下一位學生' : '清除進度', press = (b, on) => b.setAttribute('aria-pressed', on);
+const resetName = study ? '換下一位學生' : '換人／換流程', press = (b, on) => b.setAttribute('aria-pressed', on);
 let noteTimer; const note = (t) => { $('msg').textContent = t; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('msg').textContent = ''; }, 7000); };
 const save = () => store.set(SAVE_KEY, JSON.stringify(progress)), wait = (ms) => new Promise((r) => setTimeout(r, ms)), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const base = () => (ar.active ? 'none' : 'board');
@@ -28,10 +28,10 @@ const base = () => (ar.active ? 'none' : 'board');
 // ---------- 畫面 ----------
 function show(name) {
   epoch++; body.classList.remove('cover'); $('hud').style.visibility = ''; screen = name; body.dataset.screen = name; tickFn = null; playing = true; stage.frozen = false;
-  $('menu').hidden = name !== 'menu'; $('hud').hidden = !['mission', 'storm', 'free', 'lesson'].includes(name); $('talk').hidden = $('award').hidden = $('quick').hidden = $('finish').hidden = true; $('panel').innerHTML = ''; $('panel').className = '';
+  $('menu').hidden = name !== 'menu'; $('choose').hidden = name !== 'choose'; $('hud').hidden = !['mission', 'storm', 'free', 'lesson'].includes(name); $('talk').hidden = $('award').hidden = $('quick').hidden = $('finish').hidden = true; $('panel').innerHTML = ''; $('panel').className = '';
   if ($('hud').hidden && ar.active) stopAR();
   stage.storm.on = false; stage.shield.want = 0; stage.setLayers({ current: false, field: false, force: false }); stage.setArrow(false); topSpeed = SPEED;
-  stage.setView(name === 'menu' ? 'lab' : base()); setTop(false); drift = 0; closeBoxes(); layout(); drawFlow();
+  stage.setView(name === 'menu' || name === 'choose' ? 'lab' : base()); setTop(false); drift = 0; closeBoxes(); layout(); drawFlow();
 }
 // 畫面上方提示：目前流程與所在階段
 function drawFlow() {
@@ -49,11 +49,15 @@ function showMenu() {
   mission = null; show('menu'); put(START, true); stage.shield.want = 0.55; aim = { az: -0.3, el: 0.24, d: 520, look: 46 }; cam = { ...aim }; drift = 0.03;
   const next = progress.nextStage, name = next === 'lesson' ? '概念小教室' : next === '3-4' ? '3-4 即刻防禦' : next && `${next} ${LEVEL_TEXT[next].name}`;
   $('left').innerHTML = MENU[0].items.map((i) => levelBtn(i, '')).join(''); $('right').innerHTML = [...MENU[1].items, ...MENU[2].items].map((i) => levelBtn(i, '')).join('');
-  $('menuHint').textContent = !next ? (study ? '本次活動完成！請等老師的指示' : '任務 3-2 與 3-4 完成！其他任務製作中') : progress.introSeen ? `下一步：${name}　研發能量 ${progress.energy}／${GOAL}` : study ? '按「開始遊戲」，照順序完成任務' : '目前可以玩任務 3-2 與 3-4，其他任務製作中';
-  for (const b of $('pick').querySelectorAll('button')) { press(b, b.dataset.flow === progress.flow); b.textContent = FLOWS[b.dataset.flow].name; b.hidden = !!study && b.dataset.flow !== study; b.disabled = !!study; }
-  $('play').textContent = progress.introSeen ? '繼續遊戲' : '開始遊戲'; $('play').hidden = !!study && !next;
-  $('replay').hidden = !progress.introSeen || !!study; $('toFree').hidden = !!study; $('toLesson').hidden = !progress.can('lesson', !!study); $('reset').textContent = resetName;
+  const flow = progress.flow, idle = !flow || progress.allDone;
+  $('menuHint').textContent = !flow ? '按「開始遊戲」，選擇學習流程' : !next ? (study ? '本次活動完成！請等老師的指示' : `「${FLOWS[flow].name}」完成！其他任務製作中`) : `${FLOWS[flow].name}　${progress.introSeen ? `下一步：${name}　研發能量 ${progress.energy}／${GOAL}` : '按「開始遊戲」，照順序完成任務'}`;
+  $('play').textContent = progress.introSeen ? '繼續遊戲' : '開始遊戲'; $('play').hidden = progress.allDone;
+  $('replay').hidden = !progress.introSeen || !!study; $('toFree').hidden = !!study || !idle; $('toLesson').hidden = !!study || !progress.allDone; $('print').hidden = !!study; $('reset').hidden = !flow; $('reset').textContent = resetName;
 }
+// 一開始先選流程；選好之後固定，要換就從頭開始
+function showChoose() { mission = null; show('choose'); put(START, true); stage.shield.want = 0.55; aim = { az: -0.3, el: 0.24, d: 520, look: 46 }; cam = { ...aim }; }
+$('cards').onclick = (e) => { const f = e.target.closest('button')?.dataset.flow; if (!f) return; progress = new Progress({ flow: f }); save(); intro(); };
+$('back').onclick = showMenu;
 const go = (id) => (id === 'lesson' ? startLesson() : id === '3-4' ? startStorm() : startMission(id));
 const onward = () => { const n = progress.nextStage; if (n) go(n); else showMenu(); };
 
@@ -90,7 +94,7 @@ const slider = () => `<div class="slide"><label class="s" for="spd">軌道速度
 function hud() { $('hudEnergy').textContent = progress.energy; $('hudDist').textContent = progress.distance; }
 async function startMission(id) {
   mission = new Mission(id); show('mission'); put(START, true); $('mNo').textContent = '任務3-2'; $('mName').textContent = '變換隱形力場方向'; hud();
-  if (await talk(BRIEF[id])) drawMission();
+  if (await talk(BRIEF[id]) && await autoAR()) drawMission();
 }
 // 看現象：一次只多看一樣東西，前三步畫面靜止。只提問，不解釋
 function lookView(m) {
@@ -105,7 +109,7 @@ function applyStep() {
 function drawMission(extra = '') {
   const m = mission, t = LEVEL_TEXT[m.id], top = `<h3>隱形力場方向控制區</h3><h4>防禦策略：${t.plan}</h4>`; let h = ''; hud(); $('finish').hidden = !m.canFinish;
   if (m.phase === 'predict') h = `<p class="s">現在正極向上、N 極向上，從上往下看是<b>順時針</b>旋轉。</p><p>${t.task}<br>你預測會怎麼旋轉？</p><div class="r" data-pick="dir">${dirBtn(1)}${dirBtn(-1)}</div><p class="s">為什麼？</p><div class="r" data-pick="cause">${CAUSES.map(([k, n]) => `<button class="btn" data-cause="${k}" aria-pressed="false">${n}</button>`).join('')}</div><button id="ok" class="btn y big" disabled>送出預測</button>`;
-  if (m.phase === 'do') h = `<p>${t.task}</p>${poles()}<button id="ok" class="btn y big" ${m.ready ? '' : 'disabled'}>放上線圈</button><p class="s">${m.ready ? '擺好了！放上能量軌道，觀察旋轉。' : '擺成任務要的樣子，才能放上線圈。'}</p>`;
+  if (m.phase === 'do') h = `<p>${t.task}</p>${poles()}<button id="ok" class="btn y big" ${m.ready ? '' : 'disabled'}>放上線圈</button><p class="s">${m.ready ? '擺好了！點一下線圈，或按「放上線圈」。' : '用手指點電池或磁鐵，就會翻面。'}</p>`;
   if (m.phase === 'observe') h = `<p>從上往下看，線圈實際怎麼旋轉？<br><span class="s">${ar.active ? '從上方看會更清楚。' : '按左邊「從上方看」會更清楚。'}</span></p><div class="r">${dirBtn(1)}${dirBtn(-1)}</div>${extra}`;
   if (m.phase === 'look') h = lookView(m);
   $('panel').innerHTML = top + h; $('panel').scrollTop = 0;
@@ -121,7 +125,7 @@ function setPole(k, v) {
 let page = 0;
 async function startLesson() {
   mission = null; show('lesson'); put(START, false); $('mNo').textContent = '概念小教室'; $('mName').textContent = '單極馬達的原理'; hud(); page = 0;
-  if (await talk([{ scene: 'room', who: 'bosh', text: LESSON.before }])) drawLesson();
+  if (await talk([{ scene: 'room', who: 'bosh', text: LESSON.before }]) && await autoAR()) drawLesson();
 }
 function drawLesson() {
   const P = LESSON.pages, l = P[page], last = page === P.length - 1; put(START, l.coil, false); stage.frozen = !l.move; playing = !!l.move; topSpeed = 0.15; speed = 0; angle = 0; stage.setLayers(l.layers); stage.setArrow(!!l.move);
@@ -133,9 +137,10 @@ function turnPage(d) { if (page + d >= LESSON.pages.length) { progress.lessonDon
 let storm = null; const NEED = 1, LIMIT = 20;
 async function startStorm() {
   show('storm'); mission = null; put(START, false); storm = { phase: 'talk', left: LIMIT }; $('mNo').textContent = '任務3-4'; $('mName').textContent = '即刻防禦'; hud(); $('panel').className = 'final'; stage.storm.on = true; stage.storm.blocked = false; aim = { ...HOME, el: 0.36, d: 350 };
-  if (!await talk(STORM.before)) return;
+  if (!await talk(STORM.before) || !await autoAR()) return;
   storm.phase = 'choose'; const me = epoch;
-  tickFn = (dt) => { if (storm.phase !== 'choose' || me !== epoch) return; storm.left -= dt; clock(); if (storm.left <= 0) launch(true); }; drawStorm();
+  tickFn = (dt) => { if (storm.phase !== 'choose' || me !== epoch) return; if (ar.active && ['load', 'search'].includes(ar.status[0])) return; storm.left -= dt; clock(); // 還沒認到設計圖時不倒數
+    if (storm.left <= 0) launch(true); }; drawStorm();
 }
 const clock = () => { const c = $('clock'); if (c) c.style.setProperty('--p', `${Math.min(100, (1 - storm.left / LIMIT) * 100)}%`); };
 function drawStorm() {
@@ -181,29 +186,26 @@ $('panel').addEventListener('click', async (e) => {
   } else if (screen === 'storm' && b.id === 'ok') { if (storm.phase === 'choose') { if (stage.settled) launch(); } else if (storm.phase === 'fail') startStorm(); else if (storm.phase === 'win') showMenu(); } else if (screen === 'free' && b.id === 'ok') { if (stage.settled) { put(state, !stage.coilOn, false); drawFree(); } }
 });
 for (const id of ['left', 'right', 'quick']) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.id) go(b.dataset.id); else if (b.dataset.home) showMenu(); else if (b.dataset.free) startFree(); });
-$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + `<div><button class="btn" data-id="lesson" ${progress.can('lesson', !!study) ? '' : 'disabled'}>概念小教室</button>${study ? '' : '<button class="btn" data-free="1">自由實驗</button>'}`+'<button class="btn" data-home="1">回主選單</button></div>'; };
-$('play').onclick = () => (progress.introSeen ? (progress.nextStage ? onward() : startFree()) : intro()); $('replay').onclick = intro; $('toFree').onclick = startFree; $('toLesson').onclick = startLesson;
-// 換流程一定從頭開始，才不會混到另一種流程的內容
-let swap = 0; $('pick').onclick = (e) => {
-  const b = e.target.closest('button'), f = b?.dataset.flow; if (!f || study || f === progress.flow) return;
-  if ((progress.energy > 0 || progress.lessonDone) && Date.now() - swap > 4000) { swap = Date.now(); b.textContent = '再按一次，從頭開始'; setTimeout(() => { b.textContent = FLOWS[f].name; }, 4000); return; }
-  swap = 0; progress = new Progress({ introSeen: progress.introSeen, flow: f }); save(); showMenu();
-};
+$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + `<div><button class="btn" data-id="lesson" ${progress.can('lesson', !!study) ? '' : 'disabled'}>概念小教室</button>${study ? '' : `<button class="btn" data-free="1" ${!progress.flow || progress.allDone ? '' : 'disabled'}>自由實驗</button>`}`+'<button class="btn" data-home="1">回主選單</button></div>'; };
+$('play').onclick = () => (!progress.flow ? showChoose() : progress.introSeen ? onward() : intro()); $('replay').onclick = intro; $('toFree').onclick = startFree; $('toLesson').onclick = startLesson;
 $('style').onclick = () => { const on = $('style').getAttribute('aria-pressed') !== 'true'; press($('style'), on); stage.setStyle(on); };
-let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = resetName; }, 4000); return; } sure = 0; progress = new Progress({ introSeen: !study && progress.introSeen, flow: progress.flow }); save(); showMenu(); };
+let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = resetName; }, 4000); return; } sure = 0; progress = new Progress({ flow: study }); save(); if (study) showMenu(); else showChoose(); };
 
 // ---------- AR 與模擬切換；任務進度不受影響 ----------
 function closeBoxes() { $('calibBox').hidden = $('statBox').hidden = true; for (const b of ['calib', 'stats']) press($(b), false); stage.guide.visible = false; $('panel').style.visibility = ''; }
 function resetLock() { press($('lock'), false); $('lock').textContent = '固定位置'; }
 function showSim() { body.classList.remove('ar-on'); $('mode').textContent = '開鏡頭 AR'; stage.setReal(false); press($('real'), false); $('real').textContent = '換成真電池'; resetLock(); closeBoxes(); if (['lab', 'none', 'board'].includes(stage.view)) stage.setView(screen === 'menu' ? 'lab' : 'board'); stage.orbit(cam); stage.resize(); }
 function stopAR() { ar.close(); showSim(); }
+// 預設用 AR：進入小教室或任務時自動開鏡頭。使用者選了模擬，或鏡頭開不了，就不再自動開
+let wantAR = true;
+async function autoAR() { const me = epoch; if (wantAR && !ar.active && !$('mode').disabled) await startAR(); return me === epoch; }
 async function startAR() {
   const me = epoch; $('mode').disabled = true; const err = await ar.open(fov); $('mode').disabled = false;
-  if (err) { note(err); return; } if (me !== epoch && $('hud').hidden) { ar.close(); return; }
+  if (err) { wantAR = false; note(`${err}先用模擬模式進行，也可以按「開鏡頭 AR」再試。`); return; } if (me !== epoch && $('hud').hidden) { ar.close(); return; }
   body.classList.add('ar-on'); $('mode').textContent = '改用模擬'; stage.setView('none'); if (screen === 'mission' && mission.phase === 'observe') drawMission();
   try { await ar.track(fov); } catch (e) { console.error(e); stopAR(); note('辨識啟動失敗，已切回模擬模式。請重新整理再試一次。'); }
 }
-$('mode').onclick = () => (ar.active ? stopAR() : startAR()); $('top').onclick = () => setTop($('top').getAttribute('aria-pressed') !== 'true');
+$('mode').onclick = () => { wantAR = !ar.active; if (ar.active) stopAR(); else startAR(); }; $('top').onclick = () => setTop($('top').getAttribute('aria-pressed') !== 'true');
 $('lock').onclick = () => { const k = ar.keeper; if (!k) return; const on = !k.locked; if (k.lock(on)) { press($('lock'), on); $('lock').textContent = on ? '解除固定' : '固定位置'; } };
 $('real').onclick = () => { const on = !stage.real; press($('real'), on); stage.setReal(on); $('real').textContent = on ? '換成虛擬電池' : '換成真電池'; };
 $('calib').onclick = () => { const on = $('calibBox').hidden; $('calibBox').hidden = !on; $('panel').style.visibility = on ? 'hidden' : ''; press($('calib'), on); stage.guide.visible = on; };
@@ -230,6 +232,21 @@ cv.addEventListener('pointermove', (e) => {
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => touch.delete(e.pointerId));
 cv.addEventListener('wheel', (e) => { if (!canTurn()) return; e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 
+// 用手指直接點教具：點電池或磁鐵翻面，點線圈放上或拿下。AR 模式也能用
+const canTap = () => (screen === 'mission' && mission?.phase === 'do') || (screen === 'storm' && storm?.phase === 'choose') || (screen === 'free');
+let down = null;
+cv.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; });
+cv.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 12) down = null; });
+cv.addEventListener('pointerup', (e) => {
+  if (!down || !e.isPrimary || !canTap() || !stage.settled) return; down = null; const p = stage.pick(e.clientX, e.clientY);
+  if (p === 'battery') setPole('positiveUp', !state.positiveUp); else if (p === 'magnet') setPole('northUp', !state.northUp); else if (p === 'coil' && screen !== 'storm') $('ok')?.click();
+});
+function drawTips() {
+  const on = canTap() && $('talk').hidden && stage.root.visible && !(screen === 'free' && stage.coilOn), T = $('tips'); T.hidden = !on; if (!on) return;
+  const a = stage.project(0, 0, 52), b = stage.project(0, 0, 9), mm = Math.hypot(a[0] - b[0], a[1] - b[1]) / 43;
+  [[a, 20], [b, 13]].forEach(([p, w], i) => { const el = T.children[i]; el.style.transform = `translate(${Math.max(el.offsetWidth + 4, p[0] - Math.max(w * mm, w * 1.6) - 10)}px,${p[1]}px) translate(-100%,-50%)`; });
+}
+
 let slow = 0;
 function loop(now) {
   requestAnimationFrame(loop); const gap = now - last, dt = Math.min(gap / 1000, 0.1); last = now;
@@ -240,7 +257,7 @@ function loop(now) {
   stage.tick(dt, angle, dir * speed); stage.frame.visible = !$('hud').hidden && (!ar.active || ar.status[0] !== 'search');
   if (ar.active) { const [s, t] = ar.status, e = $('status'); if (e.dataset.s !== s) { e.dataset.s = s; e.lastElementChild.textContent = t; } }
   else { aim.az += drift * dt; const k = Math.min(1, dt * 5); for (const a of ['az', 'el', 'd', 'look']) cam[a] += (aim[a] - cam[a]) * k; stage.orbit(cam); $('status').dataset.s = 'sim'; }
-  stage.render();
+  stage.render(); drawTips();
 }
 showMenu(); requestAnimationFrame(loop);
 // 自動測試用

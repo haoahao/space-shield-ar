@@ -45,14 +45,15 @@ export const studyFlow = (search) => { const f = new URLSearchParams(search).get
 export const partOf = (id) => (id === 'lesson' ? '學' : id === '3-4' ? '驗收' : '玩');
 
 export class Progress {
-  constructor(saved) { const list = Array.isArray(saved?.done) ? saved.done.filter((x) => LEVELS[x]) : []; this.done = new Set(list); this.introSeen = saved?.introSeen === true; this.lessonDone = saved?.lessonDone === true; this.flow = Object.hasOwn(FLOWS, saved?.flow ?? '') ? saved.flow : 'learn'; this.stormCleared = saved?.stormCleared === true; }
+  constructor(saved) { const list = Array.isArray(saved?.done) ? saved.done.filter((x) => LEVELS[x]) : []; this.done = new Set(list); this.introSeen = saved?.introSeen === true; this.lessonDone = saved?.lessonDone === true; this.flow = Object.hasOwn(FLOWS, saved?.flow ?? '') ? saved.flow : null; this.stormCleared = saved?.stormCleared === true; }
   get energy() { return [...this.done].reduce((s, id) => s + LEVELS[id].points, 0); }
   complete(id) { if (!LEVELS[id] || this.done.has(id)) return 0; this.done.add(id); return LEVELS[id].points; }
-  // 只能照流程往下走。研究模式連做過的也不能重看，兩組接觸內容的次數才會一樣；而且一定先看開場
-  can(id, study = false) { return (id === this.nextStage && (!study || this.introSeen)) || (!study && this.finished(id)); }
+  // 先看開場，再照流程一步一步往下走。全部完成後才能重看；研究用網址完成後也不能重看
+  can(id, study = false) { return id === this.nextStage ? this.introSeen : !study && this.allDone && this.finished(id); }
   finished(id) { return id === 'lesson' ? this.lessonDone : id === '3-4' ? this.stormCleared : this.done.has(id); }
-  // 依目前流程，下一個該進行的階段
-  get nextStage() { return FLOWS[this.flow].order.find((id) => !this.finished(id)) ?? null; }
+  // 依選定的流程，下一個該進行的階段；還沒選流程時是 null
+  get nextStage() { return (this.flow && FLOWS[this.flow].order.find((id) => !this.finished(id))) || null; }
+  get allDone() { return !!this.flow && !this.nextStage; }
   // 只推動劇情：每完成一小關，隕石距離更近，不會變成負數
   get distance() { return Math.max(0, 1000 - 300 * this.done.size); }
   toJSON() { return { done: [...this.done], introSeen: this.introSeen, stormCleared: this.stormCleared, lessonDone: this.lessonDone, flow: this.flow }; }

@@ -31,7 +31,7 @@ export class ARSession {
     this.stage.useCamera({ videoW: this.video.videoWidth, videoH: this.video.videoHeight, fovDeg: fov, marker, widthMm: MARKER_MM }); this.t0 = performance.now();
   }
   close() { this.run++; this.tracker?.stop(); this.tracker = this.keeper = null; this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null; this.video.srcObject = null; }
-  get status() { const k = this.keeper; if (!k) return ['load', '準備辨識中']; if (k.locked) return ['lock', '位置已固定']; if (k.state === 'track') return ['track', '已認到設計圖']; if (k.state === 'hold') return ['hold', '圖被遮住，沿用剛才的位置']; return ['search', '找設計圖中，請讓整張圖入鏡']; }
+  get status() { const k = this.keeper; if (!k) return ['load', '準備辨識中']; if (k.locked) return ['lock', '位置已固定']; if (k.state === 'track') return ['track', '已認到設計圖']; if (k.state === 'hold') return ['hold', '圖被遮住，沿用剛才的位置']; return ['search', '找設計圖中：整張圖入鏡，電池位置放在畫面偏左']; }
   metrics() {
     const f = this.frames, k = this.keeper, n = (v, d) => (v === null || v === undefined ? null : +v.toFixed(d)), r = k?.recoveries.at(-1);
     return { firstFoundSec: n(this.first == null ? null : this.first / 1000, 2), trackFps: f.length > 5 ? n(((f.length - 1) * 1000) / (f.at(-1) - f[0]), 1) : null, jitterMm: n(k?.jitterMm(), 2), lossCount: k?.lossCount ?? 0, lastRecoverSec: n(r === undefined ? null : r / 1000, 2), video: `${this.video.videoWidth}×${this.video.videoHeight}`, fov: this.fov };
