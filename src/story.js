@@ -26,11 +26,13 @@ export const LEVEL_TEXT = {
   '3-2-3': { name: '兩個一起改變', plan: '兩個方向都改變', task: '電池和磁鐵都翻面：正極向下，N 極也向下。' },
 };
 export const CAUSES = [['current', '電流方向相反'], ['field', '磁力方向相反'], ['both', '兩個都相反']];
-export const EXPLAIN = {
-  '3-2-1': '磁力方向反了，電流沒變。受力跟著反向，所以從順時針變成逆時針。',
-  '3-2-2': '電流方向反了，磁力沒變。受力一樣會反向，所以也是逆時針。',
-  '3-2-3': '電流和磁力都反了。反向兩次等於沒有反向，還是順時針。',
-};
+// 看現象：只提醒學生看哪裡，不說答案，也不說原因
+export const LOOK = [
+  { title: '看磁力線', text: '看磁鐵旁邊的 B、C 兩點。\n磁力線朝哪裡走？和翻面之前一樣嗎？' },
+  { title: '看電流', text: '看 A、D 兩點。\n電流往哪裡流？和翻面之前一樣嗎？' },
+  { title: '看受力', text: '看線圈兩側的粉紅箭頭。\n兩個力分別朝哪裡？' },
+  { title: '看旋轉', text: '看過磁力線、電流和受力後，\n和翻面之前比，你認為為什麼會這樣旋轉？' },
+];
 export const DONE = {
   '3-2-1': [{ who: 'bosh', text: '太棒了！恭喜你得到了珍貴的研發能量！\n接下來換火種源。' }],
   '3-2-2': [{ who: 'nas', text: '太棒了！改變火種源方向，\n也能變換隱形力場方向。' }],
@@ -49,12 +51,14 @@ export const MENU = [
   { title: '任務二', items: [['2-1', '組合防護盾'], ['2-2', '啟動隕石防護盾']] },
   { title: '任務三', items: [['3-1', '提升防護盾能量'], ['3-2-1', '改變魔法石方向'], ['3-2-2', '改變火種源方向'], ['3-2-3', '兩個一起改變'], ['3-3', '解開隱形力場封印'], ['3-4', '即刻防禦']] },
 ];
-// 概念小教室：一頁一個概念，都用起始狀態（正極向上、N 極向上）說明，不透露任務答案
+// 概念小教室：所有解釋都在這裡，兩種流程看到的內容完全相同。先靜態，第四頁才動起來
 export const LESSON = {
-  before: { learn: '動手之前，先認識三個概念。\n等一下你會用到它們！', play: '剛才你都親手試過了。\n現在把背後的道理整理清楚！' },
+  before: '這裡有五個概念。\n一頁一頁看，看懂了再往下。',
   pages: [
-    { title: '磁力線：從 N 到 S', coil: false, layers: { field: true, current: false, force: false }, text: '在磁鐵外面，磁力線從 N 極走到 S 極。N 極向上時，磁鐵旁邊的磁力向下。' },
-    { title: '電流：從正極流出', coil: true, layers: { field: false, current: true, force: false }, text: '電流從火種源的正極流出，沿著線圈兩側流到魔法石，再回到負極。' },
+    { title: '磁力線：從 N 到 S', coil: false, layers: { field: true, current: false, force: false }, text: '在磁鐵外面，磁力線從 N 極走到 S 極。\nN 極向上時，磁鐵旁邊的磁力向下。磁鐵翻面，磁力就反向。' },
+    { title: '電流：從正極流出', coil: true, layers: { field: false, current: true, force: false }, text: '電流從火種源的正極流出，沿著線圈兩側流到魔法石，再回到負極。\n電池翻面，電流就反向。' },
     { title: '受力：右手開掌定則', coil: true, hand: true, layers: { field: true, current: true, force: true }, text: '張開右手，拇指比電流，四指比磁力線，掌心推出去的方向就是受力。\n以 C 點為例：電流流向磁鐵，磁力向下，受力朝向設計圖的下緣。' },
+    { title: '旋轉：兩個力一起推', coil: true, move: true, layers: { field: true, current: true, force: true }, text: '線圈兩側各受一個力，方向相反，合起來就推動線圈旋轉。\n正極向上、N 極向上時，從上往下看是順時針。' },
+    { title: '反向：一個和兩個', coil: true, layers: { field: true, current: true, force: true }, text: '電流和磁力，只有一個反向，受力就反向，旋轉方向也相反。\n兩個都反向，等於反向兩次，受力和旋轉方向都不變。' },
   ],
 };

@@ -91,3 +91,4 @@ body:not(.ar-on) .ar,.ar-on .sim{display:none}
 body[data-screen=storm] #stage::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 150px rgba(255,60,20,.5)}
 @media (orientation:portrait){#flow{top:11.2rem}#head{top:6.6rem;width:calc(100vw - 2.6rem)}#tools{top:13.6rem}#quick{top:6.3rem}#panel,#calibBox{left:.6rem;right:.6rem;width:auto}#board{grid-template-columns:1fr;margin:0;gap:.8rem}.grid{grid-template-columns:repeat(4,1fr);width:100%}#logo{order:-1}[data-t=story] #line{left:1.6rem;right:1.6rem;font-size:1.4rem}[data-t=story] #tt{left:1.6rem}[data-t=bar] #line{right:1rem;top:calc(100% - 9.4rem)}[data-t=bar] #who{bottom:9.8rem}#talk[data-t=bar]::before{height:11.6rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#pick .btn[aria-pressed=true]:disabled{opacity:1}

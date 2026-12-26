@@ -1,16 +1,16 @@
 // 遊戲主流程：畫面切換、任務步驟、按鈕。規則在 game.js，文字在 story.js。版面依 2017 年原版。
-import { spinDirection, spinName, stepAngle, fieldAtCoil } from './physics.js';
-import { Mission, Progress, LEVELS, GOAL, START, FLOWS, partOf, stormSolved } from './game.js';
-import { CAST, INTRO, BRIEF, LEVEL_TEXT, CAUSES, EXPLAIN, DONE, STORM, MENU, LESSON } from './story.js';
+import { spinDirection, spinName, stepAngle } from './physics.js';
+import { Mission, Progress, LEVELS, GOAL, START, FLOWS, partOf, studyFlow, stormSolved } from './game.js';
+import { CAST, INTRO, BRIEF, LEVEL_TEXT, CAUSES, LOOK, DONE, STORM, MENU, LESSON } from './story.js';
 import { Stage } from './scene.js';
 import { ARSession } from './ar.js';
 import { PORTRAIT, STARS, BOLT, ROCK, LIST, BOOK, HAND } from './art.js';
 
-const FOV_KEY = 'spaceshield.fov', SAVE_KEY = 'spaceshield.save2', SPEED = 0.8;
+const FOV_KEY = 'spaceshield.fov', study = studyFlow(location.search), SAVE_KEY = study ? `spaceshield.study.${study}` : 'spaceshield.save2', SPEED = 0.8;
 const $ = (id) => document.getElementById(id), body = document.body;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 私密瀏覽時不記 */ } } };
 let saved = null; try { saved = JSON.parse(store.get(SAVE_KEY)); } catch { /* 存檔壞了就重來 */ }
-let progress = new Progress(saved);
+let progress = new Progress(saved); if (study) progress.flow = study;
 let fov = parseFloat(store.get(FOV_KEY)); if (!(fov >= 45 && fov <= 80)) fov = 62;
 $('icE').insertAdjacentHTML('afterbegin', BOLT); $('icD').insertAdjacentHTML('afterbegin', ROCK); $('open').insertAdjacentHTML('afterbegin', LIST); $('finish').insertAdjacentHTML('afterbegin', BOOK); document.querySelector('.stars').innerHTML = STARS;
 
@@ -20,7 +20,7 @@ let state = { ...START }, spinning = false, playing = true, speed = 0, angle = 0
 const HOME = { az: 0.2, el: 0.5, d: 300, look: 40 }, TOP = { az: 0, el: 1.5, d: 330, look: 30 };
 let aim = { ...HOME }, cam = { ...HOME }, drift = 0;
 
-const press = (b, on) => b.setAttribute('aria-pressed', on);
+const resetName = study ? '換下一位學生' : '清除進度', press = (b, on) => b.setAttribute('aria-pressed', on);
 let noteTimer; const note = (t) => { $('msg').textContent = t; clearTimeout(noteTimer); noteTimer = setTimeout(() => { $('msg').textContent = ''; }, 7000); };
 const save = () => store.set(SAVE_KEY, JSON.stringify(progress)), wait = (ms) => new Promise((r) => setTimeout(r, ms)), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const base = () => (ar.active ? 'none' : 'board');
@@ -44,17 +44,17 @@ function layout() {
 }
 function setTop(on) { press($('top'), on); aim = { ...(on ? TOP : HOME) }; }
 function put(s, coil, now = true) { state = { ...s }; stage.setPoles(s.positiveUp, s.northUp, now); stage.setCoil(coil, now); spinning = coil; if (!coil) { speed = 0; angle = 0; } }
-const levelBtn = ([id, n], cls) => { const made = !!LEVELS[id] || id === '3-4', open = id === '3-4' ? !progress.next && progress.lessonDone : made && progress.unlocked(id), done = id === '3-4' ? progress.stormCleared : progress.done.has(id); return `<button data-id="${id}" class="${cls} ${id === progress.nextStage ? 'now' : ''} ${done ? 'done' : ''}" title="${n}" aria-label="${id} ${n}${made ? '' : '，製作中'}" ${open ? '' : 'disabled'}>${id}</button>`; };
+const levelBtn = ([id, n], cls) => { const made = !!LEVELS[id] || id === '3-4', open = made && progress.can(id, !!study), done = made && progress.finished(id); return `<button data-id="${id}" class="${cls} ${id === progress.nextStage ? 'now' : ''} ${done ? 'done' : ''}" title="${n}" aria-label="${id} ${n}${made ? '' : '，製作中'}" ${open ? '' : 'disabled'}>${id}</button>`; };
 function showMenu() {
   mission = null; show('menu'); put(START, true); stage.shield.want = 0.55; aim = { az: -0.3, el: 0.24, d: 520, look: 46 }; cam = { ...aim }; drift = 0.03;
   const next = progress.nextStage, name = next === 'lesson' ? '概念小教室' : next === '3-4' ? '3-4 即刻防禦' : next && `${next} ${LEVEL_TEXT[next].name}`;
   $('left').innerHTML = MENU[0].items.map((i) => levelBtn(i, '')).join(''); $('right').innerHTML = [...MENU[1].items, ...MENU[2].items].map((i) => levelBtn(i, '')).join('');
-  $('menuHint').textContent = !progress.introSeen ? '目前可以玩任務 3-2 與 3-4，其他任務製作中' : next ? `下一步：${name}　研發能量 ${progress.energy}／${GOAL}` : '任務 3-2 與 3-4 完成！其他任務製作中';
-  for (const b of $('pick').querySelectorAll('button')) press(b, b.dataset.flow === progress.flow);
-  $('play').textContent = progress.introSeen ? '繼續遊戲' : '開始遊戲'; $('replay').hidden = !progress.introSeen;
+  $('menuHint').textContent = !next ? (study ? '本次活動完成！請等老師的指示' : '任務 3-2 與 3-4 完成！其他任務製作中') : progress.introSeen ? `下一步：${name}　研發能量 ${progress.energy}／${GOAL}` : study ? '按「開始遊戲」，照順序完成任務' : '目前可以玩任務 3-2 與 3-4，其他任務製作中';
+  for (const b of $('pick').querySelectorAll('button')) { press(b, b.dataset.flow === progress.flow); b.textContent = FLOWS[b.dataset.flow].name; b.hidden = !!study && b.dataset.flow !== study; b.disabled = !!study; }
+  $('play').textContent = progress.introSeen ? '繼續遊戲' : '開始遊戲'; $('play').hidden = !!study && !next;
+  $('replay').hidden = !progress.introSeen || !!study; $('toFree').hidden = !!study; $('toLesson').hidden = !progress.can('lesson', !!study); $('reset').textContent = resetName;
 }
-// 先學後玩時，還沒上過小教室就點任務，會先進小教室
-const go = (id) => (id === 'lesson' || (LEVELS[id] && progress.flow === 'learn' && !progress.lessonDone) ? startLesson() : id === '3-4' ? startStorm() : startMission(id));
+const go = (id) => (id === 'lesson' ? startLesson() : id === '3-4' ? startStorm() : startMission(id));
 const onward = () => { const n = progress.nextStage; if (n) go(n); else showMenu(); };
 
 // ---------- 對話：逐字顯示。中途離開回傳 false ----------
@@ -92,15 +92,11 @@ async function startMission(id) {
   mission = new Mission(id); show('mission'); put(START, true); $('mNo').textContent = '任務3-2'; $('mName').textContent = '變換隱形力場方向'; hud();
   if (await talk(BRIEF[id])) drawMission();
 }
-// 解釋：一次只多看一樣東西，前三步畫面靜止
-function explainView(m) {
-  const r = m.review, c = CAUSES.find(([k]) => k === m.prediction.cause)[1], up = fieldAtCoil(state.northUp)[2] > 0 ? '上' : '下', diff = (k) => (m.level.cause === k || m.level.cause === 'both' ? '和一開始<b>相反</b>' : '和一開始相同');
-  const text = [
-    `<h4>1　先看磁力線</h4><p>磁鐵旁邊的 B、C 兩點，磁力向${up}，${diff('field')}。</p>`,
-    `<h4>2　加上電流</h4><p>A、D 兩點的電流向${state.positiveUp ? '外' : '內'}，${diff('current')}。</p>`,
-    '<h4>3　產生受力</h4><p>電流遇到磁力，線圈兩側各受一個力。兩個力方向相反，合起來就推動線圈旋轉。</p>',
-    `<h4>4　動起來：${spinName(m.answer)}</h4><p>${EXPLAIN[m.id]}</p><p class="s">你的預測：${spinName(m.prediction.dir)}，<span class="${r.dirRight ? 'good' : 'off'}">${r.dirRight ? '正確' : '和實際不同'}</span>　理由：${c}，<span class="${r.causeRight ? 'good' : 'off'}">${r.causeRight ? '正確' : '再想想看'}</span></p>${layerBtns()}${slider()}<p class="s">看完後，點右上角的「完成任務」。</p>`][m.step - 1];
-  return `<div class="dots" role="img" aria-label="第 ${m.step} 步，共 4 步">${[1, 2, 3, 4].map((n) => `<i class="${n <= m.step ? 'on' : ''}"></i>`).join('')}</div>${text}<div class="r">${m.step > 1 ? '<button class="btn" data-step="-1">上一步</button>' : ''}${m.moving ? '' : '<button class="btn y big" data-step="1">下一步</button>'}</div>`;
+// 看現象：一次只多看一樣東西，前三步畫面靜止。只提問，不解釋
+function lookView(m) {
+  const l = LOOK[m.step - 1], ok = m.review.dirRight;
+  const more = m.moving ? `<div class="r">${CAUSES.map(([k, n]) => `<button class="btn" data-idea="${k}" aria-pressed="${m.idea === k}">${n}</button>`).join('')}</div><p class="s">你預測${spinName(m.prediction.dir)}，實際是${spinName(m.answer)}${ok ? '，<span class="good">預測正確</span>' : ''}。</p>${slider()}<p class="s">${m.idea ? '記下來了！點右上角的「完成任務」。' : '選一個你認為的原因，才能完成任務。'}</p>` : '';
+  return `<div class="dots" role="img" aria-label="第 ${m.step} 步，共 4 步">${[1, 2, 3, 4].map((n) => `<i class="${n <= m.step ? 'on' : ''}"></i>`).join('')}</div><h4>${m.step}　${l.title}</h4><p style="white-space:pre-line">${l.text}</p>${more}<div class="r">${m.step > 1 ? '<button class="btn" data-step="-1">上一步</button>' : ''}${m.moving ? '' : '<button class="btn y big" data-step="1">下一步</button>'}</div>`;
 }
 function applyStep() {
   const m = mission; stage.setLayers(m.layers); stage.frozen = !m.moving; playing = m.moving; topSpeed = 0.15; stage.setArrow(m.moving);
@@ -111,7 +107,7 @@ function drawMission(extra = '') {
   if (m.phase === 'predict') h = `<p class="s">現在正極向上、N 極向上，從上往下看是<b>順時針</b>旋轉。</p><p>${t.task}<br>你預測會怎麼旋轉？</p><div class="r" data-pick="dir">${dirBtn(1)}${dirBtn(-1)}</div><p class="s">為什麼？</p><div class="r" data-pick="cause">${CAUSES.map(([k, n]) => `<button class="btn" data-cause="${k}" aria-pressed="false">${n}</button>`).join('')}</div><button id="ok" class="btn y big" disabled>送出預測</button>`;
   if (m.phase === 'do') h = `<p>${t.task}</p>${poles()}<button id="ok" class="btn y big" ${m.ready ? '' : 'disabled'}>放上線圈</button><p class="s">${m.ready ? '擺好了！放上能量軌道，觀察旋轉。' : '擺成任務要的樣子，才能放上線圈。'}</p>`;
   if (m.phase === 'observe') h = `<p>從上往下看，線圈實際怎麼旋轉？<br><span class="s">${ar.active ? '從上方看會更清楚。' : '按左邊「從上方看」會更清楚。'}</span></p><div class="r">${dirBtn(1)}${dirBtn(-1)}</div>${extra}`;
-  if (m.phase === 'explain') h = explainView(m);
+  if (m.phase === 'look') h = lookView(m);
   $('panel').innerHTML = top + h; $('panel').scrollTop = 0;
 }
 $('finish').onclick = async () => { if (!mission?.canFinish) return; $('finish').hidden = true; $('panel').innerHTML = ''; mission.gained = progress.complete(mission.id); save(); hud(); if (await talk(DONE[mission.id])) onward(); };
@@ -125,10 +121,10 @@ function setPole(k, v) {
 let page = 0;
 async function startLesson() {
   mission = null; show('lesson'); put(START, false); $('mNo').textContent = '概念小教室'; $('mName').textContent = '單極馬達的原理'; hud(); page = 0;
-  if (await talk([{ scene: 'room', who: 'bosh', text: LESSON.before[progress.flow] }])) drawLesson();
+  if (await talk([{ scene: 'room', who: 'bosh', text: LESSON.before }])) drawLesson();
 }
 function drawLesson() {
-  const P = LESSON.pages, l = P[page], last = page === P.length - 1; put(START, l.coil, false); stage.frozen = true; playing = false; speed = 0; angle = 0; stage.setLayers(l.layers);
+  const P = LESSON.pages, l = P[page], last = page === P.length - 1; put(START, l.coil, false); stage.frozen = !l.move; playing = !!l.move; topSpeed = 0.15; speed = 0; angle = 0; stage.setLayers(l.layers); stage.setArrow(!!l.move);
   $('panel').innerHTML = `<h3>概念 ${page + 1}／${P.length}</h3><h4>${l.title}</h4>${l.hand ? `<div class="hand">${HAND}</div>` : ''}<p style="white-space:pre-line">${l.text}</p><div class="r">${page ? '<button class="btn" data-page="-1">上一頁</button>' : ''}<button class="btn y big" data-page="1">${!last ? '下一頁' : progress.flow === 'learn' ? '學會了，開始任務' : '學會了，接受考驗'}</button></div>`; $('panel').scrollTop = 0;
 }
 function turnPage(d) { if (page + d >= LESSON.pages.length) { progress.lessonDone = true; save(); onward(); } else if (page + d >= 0) { page += d; drawLesson(); } }
@@ -170,6 +166,7 @@ $('panel').addEventListener('click', async (e) => {
   if (d.play) { playing = d.play === '1'; return; }
   if (d.shield) { stage.shield.want = stage.shield.want ? 0 : 1; press(b, stage.shield.want > 0); return; }
   if (d.page) { turnPage(+d.page); return; }
+  if (d.idea) { if (mission?.reflect(d.idea)) { const y = $('panel').scrollTop; drawMission(); $('panel').scrollTop = y; } return; }
   if (d.step) { if (mission?.move(+d.step)) applyStep(); return; }
   if (d.set) { setPole(d.set, d.v === '1'); return; }
   if (screen === 'mission') {
@@ -184,11 +181,16 @@ $('panel').addEventListener('click', async (e) => {
   } else if (screen === 'storm' && b.id === 'ok') { if (storm.phase === 'choose') { if (stage.settled) launch(); } else if (storm.phase === 'fail') startStorm(); else if (storm.phase === 'win') showMenu(); } else if (screen === 'free' && b.id === 'ok') { if (stage.settled) { put(state, !stage.coilOn, false); drawFree(); } }
 });
 for (const id of ['left', 'right', 'quick']) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.id) go(b.dataset.id); else if (b.dataset.home) showMenu(); else if (b.dataset.free) startFree(); });
-$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + '<div><button class="btn" data-id="lesson">概念小教室</button><button class="btn" data-free="1">自由實驗</button><button class="btn" data-home="1">回主選單</button></div>'; };
+$('open').onclick = () => { const q = $('quick'); q.hidden = !q.hidden; q.innerHTML = MENU.map((g) => `<p>${g.title}</p><div>${g.items.map((i) => levelBtn(i, 'btn')).join('')}</div>`).join('') + `<div><button class="btn" data-id="lesson" ${progress.can('lesson', !!study) ? '' : 'disabled'}>概念小教室</button>${study ? '' : '<button class="btn" data-free="1">自由實驗</button>'}`+'<button class="btn" data-home="1">回主選單</button></div>'; };
 $('play').onclick = () => (progress.introSeen ? (progress.nextStage ? onward() : startFree()) : intro()); $('replay').onclick = intro; $('toFree').onclick = startFree; $('toLesson').onclick = startLesson;
-$('pick').onclick = (e) => { const f = e.target.closest('button')?.dataset.flow; if (!f || f === progress.flow) return; const used = progress.energy > 0 || progress.lessonDone; progress.flow = f; save(); showMenu(); if (used) note(`已改成「${FLOWS[f].name}」，但保留原本的進度。要從頭走這個流程，請按「清除進度」。`); };
+// 換流程一定從頭開始，才不會混到另一種流程的內容
+let swap = 0; $('pick').onclick = (e) => {
+  const b = e.target.closest('button'), f = b?.dataset.flow; if (!f || study || f === progress.flow) return;
+  if ((progress.energy > 0 || progress.lessonDone) && Date.now() - swap > 4000) { swap = Date.now(); b.textContent = '再按一次，從頭開始'; setTimeout(() => { b.textContent = FLOWS[f].name; }, 4000); return; }
+  swap = 0; progress = new Progress({ introSeen: progress.introSeen, flow: f }); save(); showMenu();
+};
 $('style').onclick = () => { const on = $('style').getAttribute('aria-pressed') !== 'true'; press($('style'), on); stage.setStyle(on); };
-let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = '清除進度'; }, 4000); return; } sure = 0; $('reset').textContent = '清除進度'; progress = new Progress({ introSeen: progress.introSeen, flow: progress.flow }); save(); showMenu(); };
+let sure = 0; $('reset').onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = '再按一次確定清除'; setTimeout(() => { $('reset').textContent = resetName; }, 4000); return; } sure = 0; progress = new Progress({ introSeen: !study && progress.introSeen, flow: progress.flow }); save(); showMenu(); };
 
 // ---------- AR 與模擬切換；任務進度不受影響 ----------
 function closeBoxes() { $('calibBox').hidden = $('statBox').hidden = true; for (const b of ['calib', 'stats']) press($(b), false); stage.guide.visible = false; $('panel').style.visibility = ''; }
